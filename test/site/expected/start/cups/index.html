@@ -7,11 +7,11 @@
 <meta name="description" content="For one.">
 <script>(()=>{let d=document.documentElement,t;try{t=localStorage.getItem("press-theme")}catch{}t=t=="light"||t=="dark"?t:"device";d.classList.add(t);d.dataset.theme=t;d.dataset.js="";addEventListener("load",()=>{d.dataset.js||delete d.dataset.js})})()</script>
 <link rel="stylesheet" href="/tea-shop/assets/press.css">
-<script type="module" src="/tea-shop/assets/press.js">
+<script type="module" src="/tea-shop/assets/press.js" data-search="/tea-shop/assets/search-en-….js">
 </script>
 </head>
 <body>
-<a class="skip btn btn-primary" href="#page:text">Skip to the text</a>
+<a class="press-skip btn btn-primary" href="#page:text">Skip to the text</a>
 <header class="border-b border-line print:hidden">
 <div class="mx-auto flex min-h-15 max-w-352 flex-wrap items-center gap-x-6.5 gap-y-2 px-4.5 py-2.5 lg:px-7">
 <a class="nav text-ink text-[1.0625rem] font-bold tracking-tight" href="/tea-shop/">Tea</a>
@@ -26,6 +26,18 @@
 </ul>
 </nav>
 <div class="ms-auto flex items-center gap-2.5">
+<button type="button" class="btn btn-outline min-h-(--ui-control) border-edge bg-surface needs-script size-(--ui-control) px-0 text-quiet lg:w-57.5 lg:justify-start lg:px-3" aria-haspopup="dialog" aria-keyshortcuts="/ Control+K Meta+K" data-search-button>
+<span class="contents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.125rem" height="1.125rem" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+<path d="M10.13 3.88a6.25 6.25 0 1 0 0 12.5h6.25v-6.25a6.25 6.25 0 0 0-6.25-6.25Z" stroke-linejoin="miter">
+</path>
+<path d="M16.38 16.38l3.74 3.74">
+</path>
+</svg>
+</span>
+<span class="sr-only lg:not-sr-only">Search</span>
+<span class="ms-auto hidden rounded-[5px] border border-line px-1.5 font-mono text-xs lg:block" aria-hidden="true">/</span>
+</button>
 <details class="menu relative">
 <summary class="btn btn-outline min-h-(--ui-control) border-edge bg-surface px-3">
 <span class="sr-only">Language: English</span>
@@ -176,6 +188,45 @@
 </div>
 <p class="sr-only" role="status" data-said>
 </p>
+<dialog class="press-search" aria-label="Search">
+<div class="panel">
+<div class="field">
+<span class="contents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.125rem" height="1.125rem" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+<path d="M10.13 3.88a6.25 6.25 0 1 0 0 12.5h6.25v-6.25a6.25 6.25 0 0 0-6.25-6.25Z" stroke-linejoin="miter">
+</path>
+<path d="M16.38 16.38l3.74 3.74">
+</path>
+</svg>
+</span>
+<input type="text" role="combobox" aria-label="Search" aria-autocomplete="list" aria-controls="search:list" aria-expanded="false" placeholder="Search" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+<form method="dialog">
+<button type="submit" aria-label="Close">
+<span class="contents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.125rem" height="1.125rem" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+<path d="M6 6l12 12M18 6 6 18">
+</path>
+</svg>
+</span>
+</button>
+</form>
+</div>
+<div class="hits" id="search:list" role="listbox" aria-label="Search" hidden>
+</div>
+<p class="said" role="status" data-results="Results: :count" data-best="Results: :count. The best :shown are shown." data-none="No guide has all of these words. Try fewer words, or only the start of one.">
+</p>
+<p class="said waiting">Loading …</p>
+<div role="alert">
+<p class="said failing">The search could not be loaded. If trying again does not help, load the page again. <button type="button" data-search-button>Try again</button>
+</p>
+</div>
+<p class="keys">
+<span>↑ ↓ to move</span>
+<span>Enter to open</span>
+<span>Esc to close</span>
+</p>
+</div>
+</dialog>
 <template data-copy data-copied="Copied" data-not-copied="It could not be copied. It is selected now.">
 <button type="button" class="copy">
 <span class="contents">

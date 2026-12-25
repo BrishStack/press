@@ -17,7 +17,7 @@ function textOf(pre: Element): string {
 export function code(): void {
   const template = document.querySelector<HTMLTemplateElement>('template[data-copy]');
   if (!template) return;
-  for (const caption of document.querySelectorAll('.code > .caption')) {
+  for (const caption of document.querySelectorAll('.guide .code > .caption')) {
     const pre = caption.parentElement!.querySelector('pre')!;
     const button = (template.content.cloneNode(true) as DocumentFragment).querySelector('button')!;
     const label = button.querySelector('span:last-child')!;

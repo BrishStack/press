@@ -254,6 +254,18 @@ npx bspress build --check
 
 This checks first, and builds only when nothing is wrong. Under each live example the page then says what it was checked with, such as "Checked with ui 0.1.0". Without `--check` it never says so, and neither does a block with `check=no`, or one that imports such a block.
 
+## Search
+
+Every guide can be searched, with nothing to set up. Readers press `/`, `Ctrl+K` or `Cmd+K`, or the button at the top, and type. The arrow keys choose a result, `Enter` opens it, and `Ctrl+Enter` or `Cmd+Enter` opens it in a new tab.
+
+A result is a section: the text from one heading to the next. So short sections with clear headings are found best. All the words must be in the section, its heading or the title of the guide. A word in a title counts most, then one in a heading. The last word may be unfinished, and capitals and accents make no difference. In Bangla, a letter such as ড় is found in either way of typing it.
+
+Words are matched as they are written: when a guide only says "dialog", neither the plural "dialogs" nor a typo such as "dialgo" finds it. Fewer letters find more.
+
+Of code blocks, only the names in them are searched, such as `createRouter`, `aria-label` or `on:click`, and these count least.
+
+Readers search the guides in the language of the page. The search loads when it is first opened, runs in the browser, and sends nothing anywhere. It is made for up to 1,000 pages in each language.
+
 ## HTML
 
 HTML in a guide is shown as text. Comments, `<!-- like this -->`, are left out, but not in code.

@@ -162,7 +162,7 @@ describe('live examples', () => {
     for (const file of ['assets/press.css', 'assets/press.js'])
       expect(both.read(file) === without.read(file)).toBe(true);
     expect(both.read('b/index.html')).not.toContain('live');
-    expect(both.read('c/index.html')).toContain('<script type="module" src="/assets/live.js"></script>');
+    expect(both.read('c/index.html')).toContain('<script type="module" src="/assets/live.js" ');
     expect(both.read('c/index.html')).not.toContain('press.js');
   });
 

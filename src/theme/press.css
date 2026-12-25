@@ -29,13 +29,13 @@
     display: contents;
   }
 
-  .skip {
+  .press-skip {
     position: absolute;
     inset-inline-start: 1rem;
     inset-block-start: 0.5rem;
     z-index: 30;
   }
-  .skip:not(:focus) {
+  .press-skip:not(:focus) {
     clip-path: inset(50%);
     width: 1px;
     height: 1px;
@@ -101,6 +101,171 @@
     }
     .menu[open] > summary svg {
       rotate: 180deg;
+    }
+
+    /* The box for searching. Its pointed corner is at its button, or near it where a browser has no `anchor()`. */
+    [data-search-button][aria-haspopup] {
+      anchor-name: --search;
+    }
+    :root:not(:has(.press-search)) [data-search-button] {
+      display: none;
+    }
+    /* The veil, which is a part of the page: so the wheel over it does not move what is behind. */
+    .press-search {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      max-height: none;
+      background: rgb(0 0 0 / 0.5);
+      color: var(--color-ink);
+      overflow: hidden;
+      touch-action: pinch-zoom;
+    }
+    .press-search::backdrop {
+      background: none;
+    }
+    .press-search .panel {
+      position: fixed;
+      inset: 3.5rem 1rem auto auto;
+      display: flex;
+      flex-direction: column;
+      width: min(35rem, 100vw - 12rem);
+      max-height: calc(var(--room, 100dvh) - 6rem);
+      border: 1px solid var(--color-line);
+      border-radius: var(--radius-panel);
+      border-start-end-radius: var(--radius-corner);
+      background: var(--color-surface);
+      box-shadow: 0 24px 60px rgb(0 0 0 / 0.3);
+      overflow: hidden;
+    }
+    [dir="rtl"] .press-search .panel {
+      inset-inline: auto 1rem;
+    }
+    /* Without `position-anchor`: with it, browsers move the box out of a page that is scrolled. */
+    @supports (top: anchor(bottom)) {
+      .press-search .panel {
+        top: calc(max(anchor(--search bottom, 3rem), 0px) + 0.5rem);
+        right: anchor(--search right, 1rem);
+      }
+      [dir="rtl"] .press-search .panel {
+        right: auto;
+        left: anchor(--search left, 1rem);
+      }
+    }
+    .press-search .field {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 0.625rem;
+      padding-inline: 1.125rem;
+      border-bottom: 1px solid var(--color-line);
+    }
+    .press-search input {
+      flex: 1;
+      min-width: 0;
+      min-height: 3.375rem;
+      font-size: 1.0625rem;
+      background: none;
+      outline: none;
+    }
+    .press-search input::placeholder {
+      color: var(--color-quiet);
+      opacity: 1;
+    }
+    .press-search form {
+      display: none;
+    }
+    .press-search form button {
+      display: grid;
+      place-items: center;
+      width: 2.75rem;
+      height: 2.75rem;
+      margin-inline-end: -0.75rem;
+      cursor: pointer;
+    }
+    .press-search .hits {
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      touch-action: pan-y pinch-zoom;
+      padding: 0.375rem;
+      scroll-padding: 0.375rem;
+    }
+    .press-search .hit {
+      display: block;
+      padding: 0.625rem 0.875rem;
+      border-radius: 10px;
+      font-size: 0.9375rem;
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
+    .press-search .hit[aria-selected="true"] {
+      background: var(--color-soft);
+      border-end-end-radius: var(--radius-corner);
+    }
+    .press-search .hit b {
+      display: block;
+      font-weight: 700;
+    }
+    .press-search .hit :is(span, code) {
+      color: var(--color-quiet);
+    }
+    .press-search .hit code {
+      font-size: 0.875rem;
+    }
+    .press-search .hit mark {
+      background: none;
+      color: inherit;
+      font-weight: 700;
+      text-decoration: underline 2px;
+      text-underline-offset: 3px;
+    }
+    /* It keeps its place while it is empty between two letters, else the box would jump. */
+    .press-search .said:not(:empty),
+    .press-search[data-state="ready"]:has(input:not(:placeholder-shown)) .said {
+      flex: none;
+      min-height: calc(1lh + 1.125rem);
+      padding: 0.5625rem 1.125rem;
+      font-size: 0.875rem;
+      color: var(--color-quiet);
+    }
+    .press-search:not([data-state="waiting"]) .waiting,
+    .press-search:not([data-state="failed"]) .failing {
+      display: none;
+    }
+    .press-search [data-search-button] {
+      color: var(--color-ink);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+    .press-search .keys {
+      display: flex;
+      flex: none;
+      flex-wrap: wrap;
+      column-gap: 1.125rem;
+      border-top: 1px solid var(--color-line);
+      padding: 0.5625rem 1.125rem;
+      font-size: 0.8125rem;
+      color: var(--color-quiet);
+    }
+    /* Few keys there: a button to close it, and all of the width. */
+    @media (width < 40rem), (pointer: coarse) {
+      .press-search form {
+        display: block;
+      }
+      .press-search .keys {
+        display: none;
+      }
+    }
+    @media (width < 40rem) {
+      .press-search .panel,
+      [dir="rtl"] .press-search .panel {
+        right: 0.75rem;
+        left: 0.75rem;
+        width: auto;
+      }
     }
 
     /* The text of a guide. */
@@ -501,7 +666,8 @@
     }
     .code-tabs > [role="tablist"],
     .copy,
-    .skip {
+    .press-search,
+    .press-skip {
       display: none !important;
     }
     .guide pre {
@@ -518,6 +684,7 @@
   }
   @media (forced-colors: active) {
     .row[aria-current],
+    .press-search .hit[aria-selected="true"],
     .code-tabs > [role="tablist"] > [aria-selected="true"] {
       outline: 2px solid Highlight;
       outline-offset: -2px;

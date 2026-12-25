@@ -42,7 +42,8 @@ function report(label, passed, detail) {
 }
 /** Starts a command that goes on, asks it for its first page, and ends it as Ctrl+C does. */
 async function tryServer(command, cwd, text, label = command) {
-  const child = spawn(join(cwd, 'node_modules/.bin/bspress'), [command, '--port', '0'], { cwd });
+  // Not `localhost`: another program may have the same port on its other address.
+  const child = spawn(join(cwd, 'node_modules/.bin/bspress'), [command, '--port', '0', '--host', '127.0.0.1'], { cwd });
   const ended = new Promise((resolve) => child.once('exit', (code, signal) => resolve(signal ?? code)));
   let said = '';
   for (const stream of [child.stdout, child.stderr]) stream.on('data', (part) => (said += part));
@@ -107,11 +108,11 @@ defineConfig({ titel: 'Shop' });`,
     report('with a part of its own', /<header[\s\S]*<p class="sr-only">New &amp; Tea<\/p>/.test(page), page);
     const files = readdirSync(join(app, 'dist/assets'));
     report(
-      'with one style and one script',
+      'with one style, one script and what the search loads',
       files
         .map((name) => name.split('.').at(-1))
         .sort()
-        .join() === 'css,js',
+        .join() === 'css,js,js',
       files,
     );
     const css = readFileSync(join(app, 'dist/assets', files.find((name) => name.endsWith('.css')) ?? ''), 'utf8');

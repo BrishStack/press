@@ -4,7 +4,7 @@ import { decode, realPath, toAddress } from '../address.js';
 import type { SideGroup } from '../config/define.js';
 import type { Settings, SiteSource } from '../config/index.js';
 import type { Problem } from '../fail.js';
-import { type Block, type Heading, read, type Told } from '../markdown/index.js';
+import { type Block, type Heading, read, type Section, type Told } from '../markdown/index.js';
 
 export interface Page {
   /** The address in the site, without its base: `/ui/select/`. */
@@ -15,6 +15,7 @@ export interface Page {
   /** Empty when the guide has no paragraph. */
   description: string;
   headings: Heading[];
+  sections: Section[];
   blocks: Block[];
   /** What only `bspress check` tells. */
   advice: Told[];
@@ -115,6 +116,7 @@ export function findPages(settings: Settings, out?: string): { pages: Page[]; pr
         title: about.title ?? (own === '/' ? (title ?? 'Home') : fromName(last)),
         description: about.description,
         headings: about.headings,
+        sections: about.sections,
         blocks: about.blocks,
         advice: about.advice,
         language,

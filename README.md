@@ -4,7 +4,7 @@ Turns Markdown guides into a fast site of plain HTML pages.
 
 ## Status
 
-Under construction, and **not released**. Ready: reading guides from one or more folders, checking the links between them and the examples in them, examples that run on the page, `bspress dev`, which shows the site while you write, and `bspress build`, which writes every page as plain HTML, with its look. Still to come: search.
+Under construction, and **not released**. Ready: reading guides from one or more folders, checking the links between them and the examples in them, examples that run on the page, `bspress dev`, which shows the site while you write, and `bspress build`, which writes every page as plain HTML, with its look, and a search.
 
 ## A first look
 
@@ -22,8 +22,9 @@ npx bspress dev
 - `bspress check` looks at every example with TypeScript, and at links, pictures and headings, and tells each mistake with its line.
 - Several languages, right to left too.
 - A black and white theme, light and dark. Change its values in a CSS file, or put your own parts in place of ours.
+- Search in the browser, with `/` or the button at the top. It finds the section, in the language of the page, and Bangla in either way of typing a letter such as ড়. Nothing that is typed is sent anywhere.
 - The words of the theme in English and Bangla, and in any other language you add.
-- Pages that can be read without JavaScript. With it, less than 2 kB adds copy buttons, tabs, and light and dark. A page with one live `Button` loads about 38 kB of scripts.
+- Pages that can be read without JavaScript. With it, about 2 kB adds copy buttons, tabs, light and dark, and the search, which loads the rest when it is first opened. A page with one live `Button` loads about 38 kB of scripts.
 
 ## Guides
 

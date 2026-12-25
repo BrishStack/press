@@ -40,20 +40,27 @@ const MARKS = /(<[a-z][\w-]*) data-hk="\d+"| data-ht(?=>)|<!--.*?-->/g;
 export const drawBody = (view: View): string =>
   renderToString(() => createComponent(view.parts.Layout, view)).replace(MARKS, '$1');
 
-const loads = (base: string, { style, script }: typeof PLAIN) => [
+/** `search` is the file that a page searches with. */
+const loads = (base: string, { style, script }: typeof PLAIN, search?: string) => [
   `<script>${START}</script>`,
   `<link rel="stylesheet" href="${quoted(base + style)}">`,
-  `<script type="module" src="${quoted(base + script)}"></script>`,
+  `<script type="module" src="${quoted(base + script)}"${search ? ` data-search="${quoted(base + search)}"` : ''}></script>`,
 ];
 
 /** A whole page around its body. */
-export function drawPage({ site, title, description, language }: View, base: string, body: string, isLive: boolean) {
+export function drawPage(
+  { site, title, description, language }: View,
+  base: string,
+  body: string,
+  isLive: boolean,
+  search: string,
+) {
   return draw(
     language,
     site && site !== title ? `${title} · ${site}` : title,
     [
       ...(description ? [`<meta name="description" content="${quoted(description)}">`] : []),
-      ...loads(base, isLive ? LIVE : PLAIN),
+      ...loads(base, isLive ? LIVE : PLAIN, search),
     ],
     body,
   );

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { escapeHtml } from '@brishstack/web/server';
@@ -12,6 +13,7 @@ import { render, type Shown } from '../markdown/index.js';
 import { findPages, type Page } from '../pages/find.js';
 import { type Answer, createLinks } from '../pages/links.js';
 import { createSite, firstPages } from '../pages/site.js';
+import { makeIndex } from '../search/make.js';
 import { type Texts, textsFor } from '../theme/texts.js';
 import type { View } from '../theme/view.js';
 import { drawBody, drawFrame, drawMoved, drawPage, LIVE, PLAIN, START_HASH } from './document.js';
@@ -189,12 +191,26 @@ export async function createDrawing(
     };
     const files: Files = new Map(live.files);
     const site = createSite(settings, pages);
+    const box = await drawScript('box');
+    const searches = new Map<string, string>();
+    /** The file that the pages of a language search with, once one of them asks for it. */
+    const searchOf = (language: string): string => {
+      const known = searches.get(language);
+      if (known) return known;
+      // A script and not JSON: so a strict Content Security Policy needs no line for it.
+      const text = `${box}\nexport default ${JSON.stringify(makeIndex(pages, language, settings.base))};\n`;
+      // A new name for new words: a browser never uses those that it kept for an older page.
+      const path = `assets/search-${language}-${createHash('sha256').update(text).digest('hex').slice(0, 10)}.js`;
+      searches.set(language, path);
+      files.set(path, { text });
+      return path;
+    };
     const classes = new Set<string>();
     const add = (path: string, view: View, isLive = false) => {
       const body = drawBody(view);
       // Only the classes of the theme: those in a guide have rules of their own.
       findClasses(body.replace(view.html, ''), classes);
-      files.set(path, { text: drawPage(view, settings.base, body, isLive) });
+      files.set(path, { text: drawPage(view, settings.base, body, isLive, searchOf(view.language)) });
     };
 
     /** The HTML of a guide: that of the last time, when nothing in it can be different. */

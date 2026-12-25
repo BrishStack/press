@@ -8,7 +8,10 @@ const TYPES: Record<string, string> = {
   ...{ '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png' },
 };
 
-/** Only for this computer. `policy` is a Content Security Policy to send with every page. */
+/**
+ * Only for this computer, and by its number: another program may have the same port on the other address of `localhost`.
+ * `policy` is a Content Security Policy to send with every page.
+ */
 export async function serve(folder: string, base: string, { port = 0, policy = '' } = {}) {
   // Nothing but these names is ever read.
   const files = new Set(readdirSync(folder, { recursive: true }).map((name) => `/${name}`.replaceAll('\\', '/')));
@@ -22,6 +25,6 @@ export async function serve(folder: string, base: string, { port = 0, policy = '
     });
     response.end(readFileSync(join(folder, file)));
   });
-  await new Promise<void>((resolve) => server.listen(port, 'localhost', resolve));
-  return { url: `http://localhost:${(server.address() as AddressInfo).port}${base}`, close: () => server.close() };
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}${base}`, close: () => server.close() };
 }

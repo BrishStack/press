@@ -122,7 +122,7 @@ The folder also gets a `404.html`. Many servers show it by themselves for an add
 
 ## On the server
 
-Every page can be read without JavaScript. One small script adds the button for light and dark, the copy buttons and the tabs. Pages with a [live example](writing.md#live-examples) load the scripts of their examples too, from your own server.
+Every page can be read without JavaScript. One small script adds the button for light and dark, the copy buttons, the tabs and [the search](writing.md#search). Pages with a [live example](writing.md#live-examples) load the scripts of their examples too, from your own server.
 
 If your server sends a Content Security Policy, allow the script of the site and the short one inside each page. The build prints what to write:
 

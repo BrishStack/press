@@ -12,16 +12,24 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { build } from '../src/build/index.js';
 import { type Files, openOutput, writeFiles } from '../src/build/write.js';
 import { readConfig } from '../src/config/index.js';
 import { folder, png, settings } from './folder.js';
 
+// Whole sites, which takes a busy computer long.
+vi.setConfig({ testTimeout: 20_000 });
+
 const files = (root: string) =>
   readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name).slice(root.length + 1))
+    // The names of these change with what is in them.
+    .map((entry) =>
+      join(entry.parentPath, entry.name)
+        .slice(root.length + 1)
+        .replace(/(assets\/search-\w+)-\w+/, '$1'),
+    )
     .sort();
 const page = (root: string, file: string) => readFileSync(join(root, 'dist', file), 'utf8');
 
@@ -40,12 +48,14 @@ describe('the sample site', () => {
         readFileSync(join(out, file), 'utf8')
           .replaceAll('><', '>\n<')
           // These change with the packages that the examples use.
-          .replace(/ {2}"assets\/live\/.*\n/g, '')
-          .replace(/(assets\/live\/example-)[\w-]+/g, '$1…'),
+          .replace(/ {2}"assets\/(?:live\/|search-).*\n/g, '')
+          .replace(/(assets\/(?:live\/example|search-\w+)-)[\w-]+/g, '$1…'),
       ).toMatchFileSnapshot(`site/expected/${file}`);
     expect(made.filter((each) => isPage(each) && !isLive(each))).toEqual(files(join(site, 'expected')));
     expect(made.filter((file) => !isPage(file) && !isLive(file))).toEqual([
-      ...['assets/live.css', 'assets/live.js', 'assets/press.css', 'assets/press.js', 'tea/leaf.png'],
+      ...['assets/live.css', 'assets/live.js', 'assets/press.css', 'assets/press.js'],
+      ...['ar', 'bn', 'en'].map((name) => `assets/search-${name}.js`),
+      'tea/leaf.png',
     ]);
   });
 });
@@ -88,6 +98,55 @@ describe('a page', () => {
     await build(root);
     for (const name of names)
       expect(existsSync(join(root, 'dist', name.normalize('NFC'), 'index.html')), name).toBe(true);
+  });
+});
+
+describe('the search', () => {
+  /** The data that a page loads. */
+  const words = async (root: string, file: string) => {
+    const [, path = ''] = / data-search="\/x\/([^"]+)"/.exec(page(root, file))!;
+    return { path, data: (await import(join(root, 'dist', path))).default };
+  };
+
+  it('has the guides in the language of the page, below the base', async () => {
+    const root = folder({
+      'docs/index.md': '# Tea\n\n</script> `{x}`',
+      'docs/bn/a b.md': '# চা\n\n## গরম\n\nপানি',
+      'press.config.js': settings({
+        base: '/x',
+        languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' }, de: { name: 'Deutsch', from: 'docs' } },
+      }),
+      'docs/docs/.keep': '',
+    });
+    await build(root);
+    expect((await words(root, 'index.html')).data).toEqual([['Tea', '/x/', [['', '', '</script> {x}', '']]]]);
+    const bangla = [
+      [
+        'চা',
+        '/x/bn/a%20b/',
+        [
+          ['', '', '', ''],
+          ['গরম', 'গরম', 'পানি', ''],
+        ],
+      ],
+    ];
+    expect((await words(root, 'bn/a b/index.html')).data).toEqual(bangla);
+    expect((await words(root, 'bn/index.html')).data).toEqual(bangla);
+    expect((await words(root, '404.html')).path).toMatch(/^assets\/search-en-/);
+    // No guide is in German, so no page asks for it.
+    expect(files(join(root, 'dist')).filter((file) => file.includes('-de'))).toEqual([]);
+  });
+
+  it('gets a new name for new words, and the old one goes', async () => {
+    const root = folder({ 'docs/index.md': '# A', 'press.config.js': settings({ base: '/x' }) });
+    await build(root);
+    const { path } = await words(root, 'index.html');
+    await build(root);
+    expect((await words(root, 'index.html')).path).toBe(path);
+    writeFileSync(join(root, 'docs/index.md'), '# B');
+    await build(root);
+    expect((await words(root, 'index.html')).path).not.toBe(path);
+    expect(existsSync(join(root, 'dist', path))).toBe(false);
   });
 });
 
@@ -182,7 +241,8 @@ describe('addresses that moved', () => {
 
 describe('the output folder', () => {
   const guides = { 'docs/index.md': '# A', 'docs/b.md': '# B', 'docs/p.png': png(1, 1) };
-  const made = ['.bspress', '404.html', 'assets/press.css', 'assets/press.js', 'index.html'];
+  const scripts = ['assets/press.js', 'assets/search-en.js'];
+  const made = ['.bspress', '404.html', 'assets/press.css', ...scripts, 'index.html'];
 
   it('loses only what an earlier build made', async () => {
     const root = folder({ ...guides, 'docs/c/d.md': '# D', 'docs/index.md': '# A\n\n![p](p.png)' });

@@ -9,11 +9,13 @@ import { github } from './github.js';
 import type { Heading } from './heading.js';
 import { html } from './html.js';
 import { lines } from './lines.js';
+import { plain, type Section, sectionsOf } from './sections.js';
 import { createSlugger } from './slug.js';
 import { tables } from './tables.js';
 
 export { type Block, type CodeInfo, isScript, type Shown } from './code.js';
 export type { Heading } from './heading.js';
+export type { Section } from './sections.js';
 
 /** Where a link or a picture leads. Without an address it is left out of the page. */
 export interface Target {
@@ -38,13 +40,6 @@ md.linkify.set({ fuzzyLink: false, fuzzyEmail: false, fuzzyIP: false });
 for (const other of ['ftp:', '//', 'mailto:']) md.linkify.add(other, null);
 // Every link becomes a token, and `render` asks for the address of each. So a refused one can be told with its line.
 md.validateLink = () => true;
-
-/** Text for people: without signs, pictures and footnotes. */
-const plain = (tokens: Token[]) =>
-  tokens
-    .map(({ type, content }) => (type === 'text' || type === 'code_inline' ? content : /break$/.test(type) ? ' ' : ''))
-    .join('')
-    .trim();
 
 /** A line of a guide, and what there is to say about it. */
 export type Told = [line: number, message: string];
@@ -98,6 +93,8 @@ export function read(source: string): {
   title: string | undefined;
   description: string;
   headings: Heading[];
+  /** What the search reads. */
+  sections: Section[];
   home: boolean;
   blocks: Block[];
   /** What only `bspress check` tells: the page can be made as it is. */
@@ -109,7 +106,7 @@ export function read(source: string): {
   for (let at = 0; !description && at < tokens.length; at++)
     if (tokens[at]!.type === 'paragraph_open' && tokens[at]!.level === 0)
       description = plain(tokens[at + 1]!.children!);
-  return { title, description, headings, home: front.home, blocks, advice };
+  return { title, description, headings, sections: sectionsOf(tokens), home: front.home, blocks, advice };
 }
 
 /** Gives every link and picture its address. */

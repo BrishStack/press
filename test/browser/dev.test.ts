@@ -24,7 +24,8 @@ beforeEach(async () => {
     'docs/a.md': long('Old text.'),
     'press.config.js': settings({ base: '/tea' }),
   });
-  server = await dev(root, { port: 0, host: 'localhost', print: () => {}, error: () => {} });
+  // Not `localhost`: another program may have the same port on its other address.
+  server = await dev(root, { port: 0, host: '127.0.0.1', print: () => {}, error: () => {} });
   page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
 });
 afterEach(async () => {
@@ -49,6 +50,19 @@ it('shows a changed guide at the same scroll place', async () => {
   write('docs/a.md', long('Newer text.'));
   await page.getByText('Newer text.').waitFor();
   await expect.poll(place).toBe(900);
+});
+
+it('finds what was just saved', async () => {
+  await open('');
+  const search = async (words: string) => {
+    await page.keyboard.press('/');
+    await page.keyboard.type(words);
+    return expect.poll(() => page.locator('.hit mark').allTextContents());
+  };
+  await (await search('old text')).toEqual(['Old text']);
+  write('docs/index.md', '# First\n\nPeppermint.');
+  await page.getByText('Peppermint.').waitFor();
+  await (await search('pepper')).toEqual(['Pepper']);
 });
 
 it('keeps the place while a guide is short for a moment', async () => {

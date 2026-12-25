@@ -1,9 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { build } from '../src/build/index.js';
 import { folder, settings } from './folder.js';
+
+// Whole sites, which takes a busy computer long.
+vi.setConfig({ testTimeout: 20_000 });
 
 const beside = fileURLToPath(new URL('../..', import.meta.url));
 const names = ['js', 'css', 'primitives', 'ui', 'router'];

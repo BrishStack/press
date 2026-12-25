@@ -94,7 +94,7 @@ export default defineConfig({
 });
 ```
 
-Your editor lists the names. In `checked`, `:packages` is the place of the packages. The `text` of a group or a link can be given for each language too: `{ en: 'Forms', bn: 'ফর্ম' }`.
+Your editor lists the names. In `checked`, `:packages` is the place of the packages. In `results` and `bestResults`, `:count` is the number of results, and `:shown` how many of them are shown. The `text` of a group or a link can be given for each language too: `{ en: 'Forms', bn: 'ফর্ম' }`.
 
 ## `moved`
 
@@ -170,4 +170,4 @@ export default defineConfig({
 });
 ```
 
-A part gets everything about the page, such as `view.title`, `view.language` and `view.texts`. It runs for each page while the site is built, never in the browser, so a click handler in it does nothing. Give `null` to draw nothing. Classes of `@brishstack/css` work in it.
+A part gets everything about the page, such as `view.title`, `view.language` and `view.texts`. It runs for each page while the site is built, never in the browser, so a click handler in it does nothing. Give `null` to draw nothing. The box for [searching](writing.md#search) is in `Layout`, and its button in `Header`. Classes of `@brishstack/css` work in it.

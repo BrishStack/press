@@ -76,6 +76,9 @@ const phone = { viewport: { width: 390, height: 844 } };
 async function accessible(page: Page, where: string) {
   await page.evaluate(axe.source);
   const violations = await page.evaluate(async () => {
+    // Colours that change slowly are hard to read half way.
+    const changes = document.getAnimations().filter((each) => each instanceof CSSTransition);
+    await Promise.allSettled(changes.map(({ finished }) => finished));
     const run = (globalThis as unknown as { axe: typeof axe }).axe.run;
     return (await run(document)).violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' ')}`);
   });

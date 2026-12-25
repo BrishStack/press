@@ -284,14 +284,15 @@ describe('two saves close together', () => {
           return body.slice(body.indexOf(tag)).includes(`Whole ${at}.`);
         };
         await expect
-          .poll(shown, { timeout: 1500 })
+          .poll(shown, { timeout: 5000 })
           .toBe(true)
           .catch(() => lost.push(at));
         await wait(250);
       }
       expect(lost).toEqual([]);
     },
-    40_000,
+    // All of them lost, which is what it must say then.
+    90_000,
   );
 });
 

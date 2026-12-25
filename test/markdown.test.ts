@@ -37,6 +37,10 @@ describe('what a guide says about itself', () => {
         { level: 1, text: 'The Select & more', id: 'the-select--more' },
         { level: 2, text: 'Two', id: 'two' },
       ],
+      sections: [
+        { id: '', heading: 'The Select & more', text: 'One of a list.', names: '' },
+        { id: 'two', heading: 'Two', text: 'Later.', names: '' },
+      ],
       home: false,
       blocks: [],
       advice: [],
@@ -66,6 +70,7 @@ describe('what a guide says about itself', () => {
     for (const text of ['', '\n\n', '\uFEFF', '#'])
       expect(read(text)).toEqual({
         ...{ title: undefined, description: '', headings: [], home: false, blocks: [], advice: [] },
+        sections: [{ id: '', heading: '', text: '', names: '' }],
       });
   });
 

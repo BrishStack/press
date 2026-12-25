@@ -1,5 +1,5 @@
 import { Show, For, type Renderable } from '@brishstack/js';
-import { appearance, chevronDown, moon, sun } from '@brishstack/icons/set';
+import { appearance, chevronDown, moon, search, sun } from '@brishstack/icons/set';
 import { Icon } from './icon.js';
 import type { PageLink, View } from './view.js';
 
@@ -44,6 +44,23 @@ const Languages = (view: View): Renderable => (
   </Show>
 );
 
+/** Opens the box for searching, which stands in `Layout`. On a narrow screen it is only its sign. */
+const SearchButton = (view: View): Renderable => (
+  <button
+    type="button"
+    class={`${control} needs-script size-(--ui-control) px-0 text-quiet lg:w-57.5 lg:justify-start lg:px-3`}
+    aria-haspopup="dialog"
+    aria-keyshortcuts="/ Control+K Meta+K"
+    data-search-button
+  >
+    <Icon of={search} />
+    <span class="sr-only lg:not-sr-only">{view.texts.search}</span>
+    <span class="ms-auto hidden rounded-[5px] border border-line px-1.5 font-mono text-xs lg:block" aria-hidden="true">
+      /
+    </span>
+  </button>
+);
+
 /** Light, dark, or as the device. The stylesheet shows the one of the three signs that is chosen. */
 const ThemeButton = (view: View): Renderable => (
   <button type="button" class={`${control} needs-script size-(--ui-control) px-0`} data-theme-button>
@@ -85,6 +102,7 @@ export const Header = (view: View): Renderable => (
         </nav>
       </Show>
       <div class="ms-auto flex items-center gap-2.5">
+        <SearchButton {...view} />
         <Languages {...view} />
         <ThemeButton {...view} />
       </div>

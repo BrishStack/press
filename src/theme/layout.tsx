@@ -1,10 +1,61 @@
 import { type Renderable, Show } from '@brishstack/js';
-import { copy } from '@brishstack/icons/set';
+import { close, copy, search } from '@brishstack/icons/set';
 import { Icon } from './icon.js';
 import type { View } from './view.js';
 
 /** The id of the text. No heading can have one with a `:`. */
 const TEXT = 'page:text';
+
+/** The box for searching. It is closed, and the browser script opens it and fills its list. */
+const Search = ({ texts }: View): Renderable => (
+  <dialog class="press-search" aria-label={texts.search}>
+    <div class="panel">
+      <div class="field">
+        <Icon of={search} />
+        <input
+          type="text"
+          role="combobox"
+          aria-label={texts.search}
+          aria-autocomplete="list"
+          aria-controls="search:list"
+          aria-expanded="false"
+          placeholder={texts.search}
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          enterkeyhint="go"
+        />
+        <form method="dialog">
+          <button type="submit" aria-label={texts.close}>
+            <Icon of={close} />
+          </button>
+        </form>
+      </div>
+      <div class="hits" id="search:list" role="listbox" aria-label={texts.search} hidden />
+      <p
+        class="said"
+        role="status"
+        data-results={texts.results}
+        data-best={texts.bestResults}
+        data-none={texts.noResults}
+      />
+      <p class="said waiting">{texts.searchLoading}</p>
+      <div role="alert">
+        <p class="said failing">
+          {texts.searchFailed}{' '}
+          <button type="button" data-search-button>
+            {texts.searchAgain}
+          </button>
+        </p>
+      </div>
+      <p class="keys">
+        <span>{texts.searchMove}</span>
+        <span>{texts.searchOpen}</span>
+        <span>{texts.searchClose}</span>
+      </p>
+    </div>
+  </dialog>
+);
 
 /** The whole page. The browser script finds what it needs by the classes and `data-` names here. */
 export const Layout = (view: View): Renderable => {
@@ -12,7 +63,7 @@ export const Layout = (view: View): Renderable => {
   const guide = view.kind === 'guide';
   return (
     <>
-      <a class="skip btn btn-primary" href={`#${TEXT}`}>
+      <a class="press-skip btn btn-primary" href={`#${TEXT}`}>
         {view.texts.skip}
       </a>
       <Header {...view} />
@@ -41,6 +92,7 @@ export const Layout = (view: View): Renderable => {
         </Show>
       </div>
       <p class="sr-only" role="status" data-said />
+      <Search {...view} />
       <template data-copy data-copied={view.texts.copied} data-not-copied={view.texts.notCopied}>
         <button type="button" class="copy">
           <Icon of={copy} />

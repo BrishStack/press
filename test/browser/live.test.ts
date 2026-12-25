@@ -72,6 +72,9 @@ const box = (page: Page, at = 1) => page.getByRole('group', { name: `Example ${a
 async function accessible(page: Page, where: string, rules = {}) {
   await page.evaluate(axe.source);
   const violations = await page.evaluate(async (rules) => {
+    // Colours that change slowly are hard to read half way.
+    const changes = document.getAnimations().filter((each) => each instanceof CSSTransition);
+    await Promise.allSettled(changes.map(({ finished }) => finished));
     const run = (globalThis as unknown as { axe: typeof axe }).axe.run;
     return (await run(document, { rules })).violations.map(
       ({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(' ')}`,

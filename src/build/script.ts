@@ -8,10 +8,10 @@ const entry = (name: string) =>
 const shared = new Map<string, Promise<string>>();
 
 /**
- * A browser script in one small file: `index` for every page, `live` for one with live examples. It is the same for
- * every site.
+ * A browser script in one small file: `index` for every page, `live` for one with live examples, `box` for searching.
+ * It is the same for every site.
  */
-export function drawScript(name: 'index' | 'live'): Promise<string> {
+export function drawScript(name: 'index' | 'live' | 'box'): Promise<string> {
   const made = shared.get(name) ?? bundle(entry(name));
   shared.set(name, made);
   return made;
@@ -29,7 +29,8 @@ const bundle = (input: string): Promise<string> =>
       write: false,
       modulePreload: false,
       target: 'es2022',
-      rolldownOptions: { input },
+      // What `box` exports is for the other two, which load it by its address.
+      rolldownOptions: { input, preserveEntrySignatures: 'strict' },
     },
   }).then((result) => {
     const [bundle] = [result].flat() as { output: { type: string; code?: string }[] }[];
