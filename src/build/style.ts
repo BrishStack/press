@@ -1,10 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { compile } from '@brishstack/css';
+import { createEngine } from '@brishstack/css';
 import type { Problem } from '../fail.js';
+
+/** What made the last style of each kind: `dev` makes nearly the same one again and again. */
+const engines = new Map<boolean, { text: string; engine: ReturnType<typeof createEngine> }>();
 
 /** Beside the sources, which are in the package too: `dist` has no copy. */
 const OWN = new URL('../../src/theme/press.css', import.meta.url);
+/** Only for pages with live examples. */
+const LIVE = new URL('../../src/theme/live.css', import.meta.url);
 /** The two that press brings itself, in case the file is also used in an app. */
 const OURS = /@import\s*(["'])@brishstack\/(?:css|ui\/theme\.css)\1\s*;/g;
 
@@ -25,8 +30,16 @@ export function findClasses(html: string, found: Set<string>): void {
       found.add(name);
 }
 
-/** The one stylesheet of a site. `colours` are the rules for code, `theme` the user's own file. */
-export function drawStyle(classes: Set<string>, colours: string, theme?: { name: string; text: string }) {
+/**
+ * The stylesheet of a site. `colours` are the rules for code, `theme` the user's own file, and `live` what the examples
+ * need: pages with one get a stylesheet of their own, since classes in two files would not keep their order.
+ */
+export function drawStyle(
+  classes: Set<string>,
+  colours: string,
+  theme?: { name: string; text: string },
+  live?: string,
+) {
   const problems: Problem[] = [];
   const own = theme?.text.replace(COMMENT, (_, text = ' ') => text).replace(OURS, '') ?? '';
   // Another file would have to be read and copied. Full addresses stay, for the browser.
@@ -43,10 +56,11 @@ export function drawStyle(classes: Set<string>, colours: string, theme?: { name:
       });
   }
   const ui = readFileSync(createRequire(import.meta.url).resolve('@brishstack/ui/theme.css'), 'utf8');
-  const { css, warnings } = compile(
-    ['@import "@brishstack/css";', ui, readFileSync(OWN, 'utf8'), colours, own].join('\n'),
-    { candidates: classes, minify: true },
-  );
+  const examples = live === undefined ? [] : [readFileSync(LIVE, 'utf8'), live];
+  const text = ['@import "@brishstack/css";', ui, readFileSync(OWN, 'utf8'), ...examples, colours, own].join('\n');
+  const kind = live !== undefined;
+  if (engines.get(kind)?.text !== text) engines.set(kind, { text, engine: createEngine(text) });
+  const { css, warnings } = engines.get(kind)!.engine.build(classes, { minify: true });
   // Classes that are not of `css`, such as those of press.css, are no mistake.
   for (const message of warnings)
     if (!message.startsWith('Unknown class')) problems.push({ file: theme!.name, message });

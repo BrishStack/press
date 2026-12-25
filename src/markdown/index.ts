@@ -1,5 +1,5 @@
 import markdownIt, { type Token } from 'markdown-it';
-import { type CodeInfo, drawCode, type Live, readInfo } from './code.js';
+import { type Block, type CodeInfo, drawCode, readInfo, type Shown } from './code.js';
 import type { Texts } from '../theme/texts.js';
 import type { Colours } from './colours.js';
 import { comments } from './comments.js';
@@ -12,7 +12,7 @@ import { lines } from './lines.js';
 import { createSlugger } from './slug.js';
 import { tables } from './tables.js';
 
-export type { Live } from './code.js';
+export { type Block, type CodeInfo, isScript, type Shown } from './code.js';
 export type { Heading } from './heading.js';
 
 /** Where a link or a picture leads. Without an address it is left out of the page. */
@@ -27,6 +27,8 @@ export interface RenderOptions {
   texts: Texts;
   link: (href: string, line: number) => Target;
   picture: (href: string, line: number) => Target;
+  /** What the live example at this line became. */
+  example: (line: number) => Shown;
   problem: (line: number, message: string) => void;
 }
 
@@ -44,20 +46,51 @@ const plain = (tokens: Token[]) =>
     .join('')
     .trim();
 
+/** A line of a guide, and what there is to say about it. */
+export type Told = [line: number, message: string];
+
 function parse(source: string) {
   const front = readFront(source);
   const tokens = placeFootnotes(md.parse(front.body, {}));
   const slug = createSlugger();
   const headings: Heading[] = [];
+  const blocks: Block[] = [];
+  const wrong = [...front.wrong];
+  const advice: Told[] = [];
+  let titles = 0;
+  // The page has a title above all else, also when the guide has none.
+  let above = 1;
+  let line = 0;
   for (const [at, token] of tokens.entries()) {
+    if (token.map) line = token.map[0] + 1;
+    if (token.type === 'fence') {
+      const info = readInfo(md.utils.unescapeAll(token.info), token.content, (message) => wrong.push([line, message]));
+      token.meta = { code: info };
+      blocks.push({ line, code: token.content, info });
+    }
+    for (const child of token.children ?? [])
+      if (child.type === 'image' && !child.content.trim())
+        advice.push([
+          line + (child.map?.[0] ?? 0),
+          `a picture needs a description, such as ![A green leaf](${child.attrGet('src')})`,
+        ]);
     if (token.type !== 'heading_open') continue;
     const text = plain(tokens[at + 1]!.children!);
+    const level = Number(token.tag.slice(1));
+    if (level === 1 && titles++)
+      advice.push([line, `"${text}" is a second title: only one heading can have a single "#"`]);
+    if (level > above + 1)
+      advice.push([
+        line,
+        `the heading "${text}" skips a level: "${'#'.repeat(above + 1)}" comes after "${'#'.repeat(above)}", not "${'#'.repeat(level)}"`,
+      ]);
+    above = level;
     if (!text) continue;
     const id = slug(text);
     token.attrSet('id', id);
-    headings.push({ level: Number(token.tag.slice(1)), text, id });
+    headings.push({ level, text, id });
   }
-  return { front, tokens, headings };
+  return { front, tokens, headings, blocks, wrong, advice };
 }
 
 /** What a guide says about itself. */
@@ -66,14 +99,17 @@ export function read(source: string): {
   description: string;
   headings: Heading[];
   home: boolean;
+  blocks: Block[];
+  /** What only `bspress check` tells: the page can be made as it is. */
+  advice: Told[];
 } {
-  const { front, tokens, headings } = parse(source);
+  const { front, tokens, headings, blocks, advice } = parse(source);
   const title = front.title ?? headings.find(({ level }) => level === 1)?.text;
   let { description = '' } = front;
   for (let at = 0; !description && at < tokens.length; at++)
     if (tokens[at]!.type === 'paragraph_open' && tokens[at]!.level === 0)
       description = plain(tokens[at + 1]!.children!);
-  return { title, description, headings, home: front.home };
+  return { title, description, headings, home: front.home, blocks, advice };
 }
 
 /** Gives every link and picture its address. */
@@ -124,7 +160,7 @@ function groupTabs(tokens: Token[], texts: Texts): Token[] {
       return `<button type="button" role="tab" id="${id}:name" ${state}>${escapeHtml(tabOf(block)!)}</button>`;
     });
     const list = `<div role="tablist" aria-label="${escapeHtml(texts.tabs)}">${row.join('')}</div>`;
-    result.push(html('html_block', `<div class="tabs">\n${list}\n`), ...blocks, html('html_block', '</div>\n'));
+    result.push(html('html_block', `<div class="code-tabs">\n${list}\n`), ...blocks, html('html_block', '</div>\n'));
   }
   return result;
 }
@@ -134,32 +170,31 @@ const isLink = ({ children }: Token) =>
   children?.[0]?.type === 'link_open' &&
   children.findIndex(({ type }) => type === 'link_close') === children.length - 1;
 
-/** A guide as HTML, with its live examples. */
-export async function render(source: string, options: RenderOptions): Promise<{ html: string; live: Live[] }> {
-  const { front, tokens } = parse(source);
-  const { colours, texts, problem } = options;
-  const live: Live[] = [];
-  for (const [line, message] of front.wrong) problem(line, message);
+/** A guide as HTML. */
+export async function render(source: string, options: RenderOptions): Promise<{ html: string }> {
+  const { front, tokens, blocks, wrong } = parse(source);
+  const { colours, texts, example, problem } = options;
+  for (const [line, message] of wrong) problem(line, message);
   resolve(tokens, options);
+  const live = blocks.filter(({ info }) => info.live);
+  const shown = new Map(live.map(({ line, info }, at) => [info, { ...example(line), number: at + 1 }]));
 
   for (const [at, token] of tokens.entries()) {
     if (front.home && token.type === 'paragraph_open' && token.level === 0 && isLink(tokens[at + 1]!))
       token.attrSet('class', 'action');
     if (token.type === 'fence') {
-      const line = token.map![0] + 1;
-      const info = readInfo(md.utils.unescapeAll(token.info), token.content, (message) => problem(line, message));
-      token.meta = { code: info };
-      if (info.live) live.push({ line, language: info.language, code: token.content, ...info.live });
-      await colours.load(info.language);
-    } else if (token.type === 'code_block') token.meta = { code: { language: '', marks: new Map() } };
+      await colours.load((token.meta!.code as CodeInfo).language);
+    } else if (token.type === 'code_block') token.meta = { code: readInfo('', '', () => {}) };
     else if (/^t[hd]_open$/.test(token.type) && token.attrs)
       token.attrs = [['class', `align-${String(token.attrGet('style')).replace('text-align:', '')}`]];
   }
 
-  const draw = (list: Token[], at: number) =>
-    drawCode(md, list[at]!.content, list[at]!.meta!.code as CodeInfo, colours, texts);
+  const draw = (list: Token[], at: number) => {
+    const info = list[at]!.meta!.code as CodeInfo;
+    return drawCode(md, list[at]!.content, info, options, shown.get(info));
+  };
   const renderer = Object.assign(Object.create(md.renderer) as typeof md.renderer, {
     rules: { ...md.renderer.rules, fence: draw, code_block: draw },
   });
-  return { html: renderer.render(groupTabs(tokens, texts), md.options, { texts }), live };
+  return { html: renderer.render(groupTabs(tokens, texts), md.options, { texts }) };
 }

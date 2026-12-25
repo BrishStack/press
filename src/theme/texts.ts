@@ -26,6 +26,12 @@ export const english = {
   table: 'Table',
   /** The name of a row of tabs. */
   tabs: 'Choose one',
+  /** The name of the place where an example runs, before its number. */
+  example: 'Example',
+  /** Stands before what went wrong in it. */
+  failed: 'This example does not work.',
+  /** Under an example that `bspress build --check` looked at. `:packages` is such as `ui 0.1.0`. */
+  checked: 'Checked with :packages',
   note: 'Note',
   tip: 'Tip',
   important: 'Important',
@@ -64,6 +70,9 @@ const bangla: Texts = {
   code: 'কোড',
   table: 'ছক',
   tabs: 'একটি বেছে নিন',
+  example: 'উদাহরণ',
+  failed: 'এই উদাহরণটি কাজ করছে না।',
+  checked: ':packages দিয়ে যাচাই করা',
   note: 'মনে রাখুন',
   tip: 'পরামর্শ',
   important: 'গুরুত্বপূর্ণ',

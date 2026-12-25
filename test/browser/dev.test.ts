@@ -107,3 +107,24 @@ it('does not miss a change that came before the page listened', async () => {
   await open('a/');
   await page.getByText('Newer text.').waitFor();
 });
+
+it('shows a changed live example, and a changed file that it uses', async () => {
+  const live = (text: string) =>
+    `# Cups\n\n\`\`\`tsx live\nimport { size } from './size.js';\nexport default () => <p>${text} {size}</p>;\n\`\`\`\n`;
+  write('docs/size.ts', "export const size = 'small';");
+  write('docs/a.md', live('One'));
+  write('docs/index.md', '# First');
+  await expect.poll(async () => (await fetch(new URL('a/', server.urls[0]))).status).toBe(200);
+  await open('a/');
+  const box = page.getByRole('group', { name: 'Example 1' });
+  await box.getByText('One small').waitFor();
+  write('docs/a.md', live('Two'));
+  await box.getByText('Two small').waitFor();
+  write('docs/size.ts', "export const size = 'large';");
+  await box.getByText('Two large').waitFor();
+  write('docs/a.md', live('Three').replace('</p>', ''));
+  await heading('The site cannot be shown');
+  expect(await page.getByRole('alert').textContent()).toContain('docs/a.md:5 ');
+  write('docs/a.md', live('Three'));
+  await box.getByText('Three large').waitFor();
+});

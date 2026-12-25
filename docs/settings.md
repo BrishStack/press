@@ -94,7 +94,7 @@ export default defineConfig({
 });
 ```
 
-Your editor lists the names. The `text` of a group or a link can be given for each language too: `{ en: 'Forms', bn: 'ফর্ম' }`.
+Your editor lists the names. In `checked`, `:packages` is the place of the packages. The `text` of a group or a link can be given for each language too: `{ en: 'Forms', bn: 'ফর্ম' }`.
 
 ## `moved`
 

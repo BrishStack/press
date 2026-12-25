@@ -13,7 +13,7 @@ export function scrollers(): void {
         else target.removeAttribute(name);
     }
   });
-  for (const box of document.querySelectorAll('.guide pre, .guide .table')) {
+  for (const box of document.querySelectorAll('.guide pre, .guide .table-box')) {
     saved.set(
       box,
       NAMES.map((name) => box.getAttribute(name)),

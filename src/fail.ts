@@ -1,4 +1,4 @@
-import { relative } from 'node:path';
+import { dirname, relative } from 'node:path';
 
 /** Something in a guide or the settings that must be put right. */
 export interface Problem {
@@ -21,4 +21,16 @@ export function explain(reason: unknown, folder: string): string {
   const { path, syscall } = reason as NodeJS.ErrnoException;
   const [, why] = /^[A-Z\d]+: ([^,]+)/.exec(reason.message) ?? [];
   return path && syscall && why ? `${OURS}"${relative(folder, path) || '.'}" cannot be used: ${why}` : reason.message;
+}
+
+/** A text of another program, with its paths as seen from the folder: none tells where that is on this computer. */
+export function withoutPaths(text: string, folder: string): string {
+  let result = text;
+  for (let [at, up] = [folder, '']; at !== dirname(at); [at, up] = [dirname(at), `${up}../`]) {
+    // `/app/` alone tells nothing, and may be an address.
+    if (up && dirname(at) === dirname(dirname(at))) break;
+    for (const path of new Set([at, at.replaceAll('\\', '/')]))
+      result = result.replace(new RegExp(`(?<![\\w./-])${path.replace(/\W/g, '\\$&')}[\\\\/]`, 'g'), up);
+  }
+  return result;
 }

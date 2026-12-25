@@ -47,6 +47,8 @@ jobs:
         env:
           TSC: ${{ runner.temp }}/ts/node_modules/.bin/tsc
       - run: npm test
+        env:
+          TSC: ${{ runner.temp }}/ts/node_modules/.bin/tsc
       - run: npm run build
         env:
           TSC: ${{ runner.temp }}/ts/node_modules/.bin/tsc

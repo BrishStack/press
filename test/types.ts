@@ -7,7 +7,10 @@ const config: Config = defineConfig({
   base: '/tea',
   sources: [{ from: 'guide', at: '/', edit: 'https://github.com/a/b/edit/main/guide/:path' }],
   side: { '/': [{ text: 'Start', pages: ['first'] }] },
-  languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn', texts: { next: 'পরে' } } },
+  languages: {
+    en: { name: 'English' },
+    bn: { name: 'বাংলা', from: 'bn', texts: { next: 'পরে', checked: ':packages', example: 'উদাহরণ' } },
+  },
   moved: { '/old': '/new' },
   nav: [{ text: { en: 'Guide', bn: 'গাইড' }, to: '/guide' }],
   theme: './theme.css',

@@ -1,6 +1,6 @@
 /** Rows of tabs over blocks of code, with the keys of the ARIA pattern: arrows, Home and End. */
 export function tabs(): void {
-  for (const list of document.querySelectorAll('.tabs > [role="tablist"]')) {
+  for (const list of document.querySelectorAll('.code-tabs > [role="tablist"]')) {
     const all = [...list.querySelectorAll<HTMLElement>('[role="tab"]')];
     const panels = all.map((tab) => document.getElementById(tab.getAttribute('aria-controls')!)!);
     for (const [at, panel] of panels.entries()) {

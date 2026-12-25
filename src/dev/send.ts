@@ -20,7 +20,7 @@ function typeOf(path: string): string {
 }
 
 /** Sends one text or file. A browser asks for it again each time, since it may have changed. */
-export function send(response: ServerResponse, status: number, type: string, body: string | Buffer): void {
+export function send(response: ServerResponse, status: number, type: string, body: string | Uint8Array): void {
   response.writeHead(status, { 'content-type': type, 'cache-control': 'no-cache' }).end(body);
 }
 

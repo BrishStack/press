@@ -66,6 +66,23 @@ describe('bspress', () => {
     });
   });
 
+  it('checks, and builds only what the check finds right', async () => {
+    const guide = (type: string) => `# A\n\n\`\`\`ts\nconst a: ${type} = 1;\n\`\`\`\n`;
+    const root = folder({ 'docs/index.md': guide('string') });
+    const text = "! @brishstack/press: 1 problem\n  docs/index.md:4 Type 'number' is not assignable to type 'string'.";
+    expect(await run(root, 'check')).toEqual({ code: 1, text });
+    expect(await run(root, 'build', '--check')).toEqual({ code: 1, text });
+    expect(existsSync(join(root, 'dist'))).toBe(false);
+    expect(await run(root, 'build')).toMatchObject({ code: 0 });
+    writeFileSync(join(root, 'docs/index.md'), guide('number'));
+    expect(await run(root, 'check')).toEqual({
+      code: 0,
+      text: expect.stringMatching(/^Checked 1 page and 1 example: no problems \(\d+\.\d s\)$/),
+    });
+    expect(await run(root, 'build', '--check')).toMatchObject({ code: 0 });
+    expect(await run(root, 'check', '--check')).toMatchObject({ code: 1 });
+  });
+
   it('helps', async () => {
     for (const args of [[], ['--help'], ['build', '-h']])
       expect(await run('.', ...args)).toMatchObject({ code: 0, text: expect.stringContaining('bspress build') });

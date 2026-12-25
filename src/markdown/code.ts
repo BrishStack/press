@@ -1,3 +1,5 @@
+import { renderIcon } from '@brishstack/icons';
+import { check as checkIcon } from '@brishstack/icons/set';
 import type { MarkdownIt } from 'markdown-it';
 import type { Texts } from '../theme/texts.js';
 import type { Colours } from './colours.js';
@@ -6,19 +8,32 @@ import { scroller } from './scroller.js';
 type Mark = 'mark' | 'ins' | 'del';
 const LINES: Record<string, Mark> = { mark: 'mark', add: 'ins', remove: 'del' };
 
-export interface Live {
+/** The languages that TypeScript can check and a browser can run. */
+export const isScript = (language: string) => /^[jt]sx?$/.test(language);
+
+/** A code block of a guide. */
+export interface Block {
   line: number;
-  language: string;
   code: string;
-  /** Whether it gets a page of its own. */
-  frame: boolean;
-  height: number | undefined;
+  info: CodeInfo;
+}
+
+/** What a page needs to show a live example. */
+export interface Shown {
+  /** The address of its script, or of its page when it is in a frame. */
+  src: string;
+  /** The packages it was checked with, such as `ui 0.1.0`. Empty when it was not checked. */
+  checked: string;
 }
 
 /** What stands after the first three signs of a code block. */
 export interface CodeInfo {
   language: string;
   file?: string;
+  /** The file it is a copy of, as seen from the guide. */
+  from?: string;
+  /** Whether TypeScript looks at it. */
+  check: boolean;
   tab?: string;
   /** Of a block in a row of tabs. */
   id?: string;
@@ -34,7 +49,7 @@ export interface CodeInfo {
  */
 export function readInfo(info: string, code: string, problem: (message: string) => void): CodeInfo {
   const [language = '', ...words] = info.match(/(?:[^\s"]|"[^"]*"|")+/g) ?? [];
-  const result: CodeInfo = { language: language.toLowerCase(), marks: new Map() };
+  const result: CodeInfo = { language: language.toLowerCase(), marks: new Map(), check: true };
   const count = code.replace(/\n$/, '').split('\n').length;
   let live: string | undefined;
   let height: number | undefined;
@@ -46,6 +61,12 @@ export function readInfo(info: string, code: string, problem: (message: string) 
     else if (key === 'height') {
       height = Number(value);
       if (!/^\d+$/.test(value)) problem('"height" must be a number, such as height=300');
+    } else if (key === 'from') {
+      result.from = value;
+      if (!value) problem('"from" must name a file, such as from=./button.tsx');
+    } else if (key === 'check') {
+      result.check = false;
+      if (value !== 'no') problem('"check" can only be "check=no"');
     } else if (key === 'tab' && value) result.tab = value;
     else if (Object.hasOwn(LINES, key)) {
       if (!/^\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*$/.test(value)) problem(`"${word}" must be lines, such as 1,3-5`);
@@ -61,11 +82,12 @@ export function readInfo(info: string, code: string, problem: (message: string) 
     } else if (!key && value && !/[{}]/.test(word) && result.file === undefined) result.file = value;
     else
       problem(
-        `there is no "${key || word}" for code. There are: the name of a file, mark, add, remove, tab, live, height`,
+        `there is no "${key || word}" for code. There are: the name of a file, from, mark, add, remove, tab, live, height, check`,
       );
   }
   if (live !== undefined) {
     if (live !== 'live' && live !== 'frame') problem('"live" can only be "live" or "live=frame"');
+    if (!isScript(result.language)) problem('"live" works with tsx, ts, jsx and js');
     result.live = { frame: live === 'frame', height };
   }
   return result;
@@ -73,11 +95,17 @@ export function readInfo(info: string, code: string, problem: (message: string) 
 
 /**
  * A code block as HTML, with a line above it for its name and the copy button. Marked lines are elements of their own
- * kind, so they are not told by colour alone.
+ * kind, so they are not told by colour alone. A live example gets an empty place above it, for the browser script.
  */
-export function drawCode(md: MarkdownIt, code: string, info: CodeInfo, colours: Colours, texts: Texts): string {
+export function drawCode(
+  md: MarkdownIt,
+  code: string,
+  info: CodeInfo,
+  { colours, texts }: { colours: Colours; texts: Texts },
+  example?: Shown & { number: number },
+): string {
   const { escapeHtml } = md.utils;
-  const { language, file, tab, id, first, marks } = info;
+  const { language, from, file = from, tab, id, first, marks, live } = info;
   const lines = colours.lines(code.replace(/\n$/, ''), language).map((runs, at) => {
     const line = runs
       .map(({ text, name }) => (name ? `<span class="${name}">${escapeHtml(text)}</span>` : escapeHtml(text)))
@@ -91,9 +119,17 @@ export function drawCode(md: MarkdownIt, code: string, info: CodeInfo, colours: 
   const pre = `<pre dir="ltr"${scroller(name)}><code${type}>${lines.join('\n')}</code></pre>\n`;
   // The row of tabs has the name of the tab already.
   const own = tab === undefined ? '' : `<span class="tab-name">${escapeHtml(tab)}</span>`;
-  const rest = file === undefined && tab !== undefined ? '' : `<span>${name}</span>`;
+  // The one that is checked says so in place of its language.
+  const quiet = example?.checked && file === undefined ? ' class="sr-only"' : '';
+  const rest = file === undefined && tab !== undefined ? '' : `<span${quiet}>${name}</span>`;
+  const checked = example?.checked
+    ? `<span class="checked">${renderIcon(checkIcon, { size: '1rem' })}${escapeHtml(texts.checked.replace(':packages', () => example.checked))}</span>`
+    : '';
   const data = id === undefined ? '' : ` id="${id}"${first ? ' data-shown' : ''}`;
-  // The script makes panels of those in tabs, which a figure cannot be.
-  const [box, line] = id === undefined ? ['figure', 'figcaption'] : ['div', 'div'];
-  return `<${box} class="code"${data}>\n<${line} class="caption">${own}${rest}</${line}>\n${pre}</${box}>\n`;
+  const run = example
+    ? `<div class="run" role="group" aria-label="${escapeHtml(`${texts.example} ${example.number}`)}" data-live="${escapeHtml(example.src)}" data-failed="${escapeHtml(texts.failed)}"${live?.frame ? ' data-frame' : ''}${live?.height === undefined ? '' : ` data-height="${live.height}"`}></div>\n`
+    : '';
+  // The script makes panels of those in tabs, which a figure cannot be. Nor can the caption stand in its middle.
+  const [box, line] = id === undefined && !example ? ['figure', 'figcaption'] : ['div', 'div'];
+  return `<${box} class="code"${data}>\n${run}<${line} class="caption">${own}${rest}${checked}</${line}>\n${pre}</${box}>\n`;
 }

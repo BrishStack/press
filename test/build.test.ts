@@ -32,14 +32,21 @@ describe('the sample site', () => {
     await build(site, out);
     // The style and the script are small on purpose, and nobody can read them.
     const isPage = (file: string) => /^\.bspress$|\.html$/.test(file);
+    const isLive = (file: string) => file.startsWith('assets/live/');
     const made = files(out);
     // Each tag of the theme on a line of its own, so that a change can be read.
-    for (const file of made.filter(isPage))
-      await expect(readFileSync(join(out, file), 'utf8').replaceAll('><', '>\n<')).toMatchFileSnapshot(
-        `site/expected/${file}`,
-      );
-    expect(made.filter(isPage)).toEqual(files(join(site, 'expected')));
-    expect(made.filter((file) => !isPage(file))).toEqual(['assets/press.css', 'assets/press.js', 'tea/leaf.png']);
+    for (const file of made.filter((each) => isPage(each) && !isLive(each)))
+      await expect(
+        readFileSync(join(out, file), 'utf8')
+          .replaceAll('><', '>\n<')
+          // These change with the packages that the examples use.
+          .replace(/ {2}"assets\/live\/.*\n/g, '')
+          .replace(/(assets\/live\/example-)[\w-]+/g, '$1…'),
+      ).toMatchFileSnapshot(`site/expected/${file}`);
+    expect(made.filter((each) => isPage(each) && !isLive(each))).toEqual(files(join(site, 'expected')));
+    expect(made.filter((file) => !isPage(file) && !isLive(file))).toEqual([
+      ...['assets/live.css', 'assets/live.js', 'assets/press.css', 'assets/press.js', 'tea/leaf.png'],
+    ]);
   });
 });
 

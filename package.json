@@ -61,6 +61,7 @@
     "shiki": "^4.8.2"
   },
   "peerDependencies": {
+    "@brishstack/compiler": ">=0.0.0 <1.0.0",
     "@brishstack/css": ">=0.0.0 <1.0.0",
     "@brishstack/icons": ">=0.0.0 <1.0.0",
     "@brishstack/js": ">=0.0.0 <1.0.0",
@@ -100,5 +101,8 @@
     "vite": "^8.4.3",
     "vitest": "5.1.2"
   },
-  "sideEffects": false
+  "sideEffects": [
+    "./dist/browser/*.js",
+    "./src/browser/*.ts"
+  ]
 }

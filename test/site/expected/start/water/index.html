@@ -6,8 +6,8 @@
 <title>Hot water · Tea</title>
 <meta name="description" content="How hot the water must be.">
 <script>(()=>{let d=document.documentElement,t;try{t=localStorage.getItem("press-theme")}catch{}t=t=="light"||t=="dark"?t:"device";d.classList.add(t);d.dataset.theme=t;d.dataset.js="";addEventListener("load",()=>{d.dataset.js||delete d.dataset.js})})()</script>
-<link rel="stylesheet" href="/tea-shop/assets/press.css">
-<script type="module" src="/tea-shop/assets/press.js">
+<link rel="stylesheet" href="/tea-shop/assets/live.css">
+<script type="module" src="/tea-shop/assets/live.js">
 </script>
 </head>
 <body>
@@ -119,6 +119,9 @@
 <li>
 <a class="row" href="/tea-shop/start/everything/">Everything in one page</a>
 </li>
+<li>
+<a class="row" href="/tea-shop/start/live/">Live examples</a>
+</li>
 </ul>
 </div>
 <div>
@@ -157,7 +160,7 @@
 };</code>
 </pre>
 </figure>
-<div class="tabs">
+<div class="code-tabs">
 <div role="tablist" aria-label="Choose one">
 <button type="button" role="tab" id="tab:1:1:name" aria-controls="tab:1:1" aria-selected="true" tabindex="0">npm</button>
 <button type="button" role="tab" id="tab:1:2:name" aria-controls="tab:1:2" aria-selected="false" tabindex="-1">pnpm</button>
@@ -185,10 +188,12 @@
 </pre>
 </div>
 </div>
-<figure class="code">
-<figcaption class="caption">
+<div class="code">
+<div class="run" role="group" aria-label="Example 1" data-live="/tea-shop/assets/live/example-….js" data-failed="This example does not work.">
+</div>
+<div class="caption">
 <span>tsx</span>
-</figcaption>
+</div>
 <pre dir="ltr" tabindex="0" role="group" aria-label="tsx">
 <code class="language-tsx">
 <span class="k-cf222e-ff7b72">export default</span> () <span class="k-cf222e-ff7b72">=&gt;</span> &lt;<span class="k-0550ae-7ee787">b </span>
@@ -196,7 +201,7 @@
 <span class="k-cf222e-ff7b72">=</span>
 <span class="k-0a3069-a5d6ff">&quot;hot&quot;</span>&gt;Water &amp; leaves&lt;/<span class="k-0550ae-7ee787">b</span>&gt;;</code>
 </pre>
-</figure>
+</div>
 <figure class="code">
 <figcaption class="caption">
 <span>brew</span>

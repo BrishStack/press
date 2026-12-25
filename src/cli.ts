@@ -2,7 +2,7 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { build } from './build/index.js';
+import { build, check } from './build/index.js';
 import { dev, type Served } from './dev/index.js';
 import { preview } from './dev/preview.js';
 import { explain } from './fail.js';
@@ -19,15 +19,18 @@ const usage = `bspress, the command of @brishstack/press
   bspress init                      make a small site in this folder, to start from
   bspress dev                       show the site while you write
   bspress build [--out <folder>]    make the site, in dist or another folder
+  bspress check                     look for mistakes in the guides and their examples
   bspress preview [--out <folder>]  show the site that build made
 
+build also takes --check: it then makes the site only when check finds nothing.
 dev and preview also take --port <number>, and --host <address> to show it to other computers.`;
 
 /** The options of each command. */
 const COMMANDS: Record<string, string[]> = {
   init: [],
   dev: ['port', 'host'],
-  build: ['out'],
+  build: ['out', 'check'],
+  check: [],
   preview: ['out', 'port', 'host'],
 };
 
@@ -39,7 +42,7 @@ export async function runCli(args: string[], { cwd, print, error }: Context): Pr
       allowPositionals: true,
       options: {
         ...{ out: { type: 'string' }, port: { type: 'string' }, host: { type: 'string' } },
-        help: { type: 'boolean', short: 'h' },
+        ...{ help: { type: 'boolean', short: 'h' }, check: { type: 'boolean' } },
       },
     });
     const [command, ...rest] = positionals;
@@ -62,11 +65,17 @@ export async function runCli(args: string[], { cwd, print, error }: Context): Pr
       print(`Made ${files.join(', ')}\nNext:\n${next.map((line) => `  ${line}`).join('\n')}`);
       return 0;
     }
+    const start = performance.now();
+    const seconds = () => ((performance.now() - start) / 1000).toFixed(1);
+    const count = (many: number, name: string) => `${many} ${name}${many === 1 ? '' : 's'}`;
+    if (command === 'check') {
+      const { pages, examples } = await check(cwd);
+      print(`Checked ${count(pages, 'page')} and ${count(examples, 'example')}: no problems (${seconds()} s)`);
+      return 0;
+    }
     if (command === 'build') {
-      const start = performance.now();
-      const { pages, scriptHash } = await build(cwd, out);
-      const seconds = ((performance.now() - start) / 1000).toFixed(1);
-      print(`Built ${pages} ${pages === 1 ? 'page' : 'pages'} in ${out} (${seconds} s)`);
+      const { pages, scriptHash } = await build(cwd, out, { check: values.check ?? false });
+      print(`Built ${count(pages, 'page')} in ${out} (${seconds()} s)`);
       print(`For a Content Security Policy: script-src 'self' ${scriptHash}`);
       return 0;
     }

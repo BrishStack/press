@@ -1,22 +1,37 @@
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 
-/** The script that every page loads. In the sources of press it is TypeScript, in the package JavaScript. */
-const ENTRY = fileURLToPath(new URL(`../browser/index${import.meta.url.slice(-3)}`, import.meta.url));
+/** In the sources of press it is TypeScript, in the package JavaScript. */
+const entry = (name: string) =>
+  fileURLToPath(new URL(`../browser/${name}${import.meta.url.slice(-3)}`, import.meta.url));
 
-let shared: Promise<string> | undefined;
+const shared = new Map<string, Promise<string>>();
 
-/** The browser script in one small file. It is the same for every site. */
-export const drawScript = (): Promise<string> =>
-  (shared ??= build({
+/**
+ * A browser script in one small file: `index` for every page, `live` for one with live examples. It is the same for
+ * every site.
+ */
+export function drawScript(name: 'index' | 'live'): Promise<string> {
+  const made = shared.get(name) ?? bundle(entry(name));
+  shared.set(name, made);
+  return made;
+}
+
+const bundle = (input: string): Promise<string> =>
+  build({
     configFile: false,
     envFile: false,
     publicDir: false,
     // Else it runs the PostCSS settings that it finds.
     css: { postcss: {} },
     logLevel: 'silent',
-    build: { write: false, modulePreload: false, target: 'es2022', rolldownOptions: { input: ENTRY } },
+    build: {
+      write: false,
+      modulePreload: false,
+      target: 'es2022',
+      rolldownOptions: { input },
+    },
   }).then((result) => {
     const [bundle] = [result].flat() as { output: { type: string; code?: string }[] }[];
     return bundle!.output.find(({ type }) => type === 'chunk')!.code!;
-  }));
+  });

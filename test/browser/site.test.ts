@@ -20,7 +20,19 @@ const name = inject('browser');
 /** Safari leaves links out of the Tab key unless Option is held too. */
 const TAB = name === 'webkit' ? 'Alt+Tab' : 'Tab';
 const GUIDE = 'start/everything/';
-const PAGES = ['', 'start/', GUIDE, 'start/water/', 'bn/', 'bn/start/water/', 'ar/', 'tea/leaf/', 'nope'];
+const PAGES = [
+  '',
+  'start/',
+  GUIDE,
+  'start/water/',
+  'start/live/',
+  'bn/',
+  'bn/start/water/',
+  'bn/start/live/',
+  'ar/',
+  'tea/leaf/',
+  'nope',
+];
 
 const temp = mkdtempSync(join(tmpdir(), 'brishstack-press-'));
 let browser: Browser;
@@ -29,7 +41,7 @@ let errors: string[] = [];
 beforeAll(async () => {
   const out = join(temp, 'out');
   const { scriptHash } = await build(fileURLToPath(new URL('../site', import.meta.url)), out);
-  const policy = `default-src 'none'; script-src 'self' ${scriptHash}; style-src 'self'; img-src 'self'`;
+  const policy = `default-src 'none'; script-src 'self' ${scriptHash}; style-src 'self'; img-src 'self'; frame-src 'self'`;
   site = await serve(out, '/tea-shop/', { policy });
   browser = await { chromium, firefox, webkit }[name].launch();
 });
@@ -190,7 +202,7 @@ describe('the keyboard', () => {
 
   it('scrolls wide code, and does not stop where nothing scrolls', async () => {
     const page = await open(GUIDE);
-    const boxes = page.locator('.guide pre, .guide .table');
+    const boxes = page.locator('.guide pre, .guide .table-box');
     await expect
       .poll(() => boxes.evaluateAll((all) => all.map((el) => el.getAttribute('tabindex'))))
       .toEqual([null, '0', null]);
@@ -212,7 +224,7 @@ describe('tabs', () => {
     page.evaluate(() => ({
       chosen: document.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
       focus: document.activeElement?.textContent,
-      shown: [...document.querySelectorAll('.tabs pre')]
+      shown: [...document.querySelectorAll('.code-tabs pre')]
         .filter((el) => el.checkVisibility())
         .map((el) => el.textContent),
     }));
@@ -409,8 +421,8 @@ describe('without a script', () => {
   });
 
   it('nothing stays hidden when only the script did not arrive', async () => {
-    const page = await open('start/water/', {}, (it) => it.route('**/press.js', (route) => route.abort()));
-    await expect.poll(() => page.locator('.tabs pre:visible').count()).toBe(2);
+    const page = await open('start/water/', {}, (it) => it.route('**/live.js', (route) => route.abort()));
+    await expect.poll(() => page.locator('.code-tabs pre:visible').count()).toBe(2);
     expect(await page.locator('button:visible').count()).toBe(0);
     errors = [];
   });

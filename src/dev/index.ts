@@ -119,7 +119,7 @@ export async function dev(
         draw = undefined;
         settings = await readConfig(folder);
         for (const path of [...settings.sources.map(({ from }) => from), ...settings.files]) watch(path);
-        draw = await createDrawing(settings, out, watchFile);
+        draw = await createDrawing(settings, out, { onOutside: watchFile });
       }
       const site = await draw!();
       now = stamp(site.files);

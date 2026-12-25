@@ -12,6 +12,7 @@ async function draw(text: string, language = 'en') {
     texts: textsFor(language),
     link: (href) => ({ href }),
     picture: (href) => ({ href }),
+    example: (line) => ({ src: `/live/${line}.js`, checked: line === 1 ? 'ui 0.1.0 <b>' : '' }),
     problem: (line, message) => problems.push(`${line} ${message}`),
   });
   return { ...result, problems, css: colours.css() };
@@ -37,7 +38,24 @@ describe('what a guide says about itself', () => {
         { level: 2, text: 'Two', id: 'two' },
       ],
       home: false,
+      blocks: [],
+      advice: [],
     });
+  });
+
+  it('tells apart what is only advice: headings out of order, and pictures without a description', () => {
+    expect(
+      read('# A\r\n\r\n> ### C\r\n\r\n![](a.png) a\r\n![ ](b.png)\r\n\r\n# B\r\n\r\n## D\r\n\r\n![x](c.png)\r\n')
+        .advice,
+    ).toEqual([
+      [3, 'the heading "C" skips a level: "##" comes after "#", not "###"'],
+      [5, 'a picture needs a description, such as ![A green leaf](a.png)'],
+      [6, 'a picture needs a description, such as ![A green leaf](b.png)'],
+      [8, '"B" is a second title: only one heading can have a single "#"'],
+    ]);
+    // The page gets a title of its own.
+    expect(read('---\ntitle: T\n---\n\n## A\n\n### B\n\n## C').advice).toEqual([]);
+    expect(read('---\ntitle: T\n---\n\n### B').advice).toMatchObject([[5, expect.stringContaining('skips')]]);
   });
 
   it('takes no paragraph out of a list, a quote or a note', () => {
@@ -46,7 +64,9 @@ describe('what a guide says about itself', () => {
 
   it('has nothing to say about an empty guide', () => {
     for (const text of ['', '\n\n', '\uFEFF', '#'])
-      expect(read(text)).toEqual({ title: undefined, description: '', headings: [], home: false });
+      expect(read(text)).toEqual({
+        ...{ title: undefined, description: '', headings: [], home: false, blocks: [], advice: [] },
+      });
   });
 
   it('reads front matter, with Windows line ends too', () => {
@@ -188,7 +208,7 @@ describe('the texts of the theme', () => {
     expect(page).toContain('<p class="note-title">সতর্কতা</p>');
     expect(page).toContain('aria-label="পাদটীকা"');
     expect(page).toContain('aria-label="লেখায় ফিরে যান"');
-    expect(page).toContain('<div class="table" tabindex="0" role="group" aria-label="ছক">\n<table>');
+    expect(page).toContain('<div class="table-box" tabindex="0" role="group" aria-label="ছক">\n<table>');
   });
 });
 
@@ -299,9 +319,9 @@ five</code></pre>
     const page = await html(
       '```sh tab=npm\na\n```\n\n```sh tab="pnpm 9"\nb\n```\n\n```sh\nc\n```\n\n```sh tab=Bun\nd\n```',
     );
-    expect(page.match(/<div class="tabs">/g)).toHaveLength(2);
+    expect(page.match(/<div class="code-tabs">/g)).toHaveLength(2);
     const [first, rest] = page.split('</div>\n<figure class="code">\n<figcaption class="caption"><span>sh');
-    expect(first).toContain(`<div class="tabs">
+    expect(first).toContain(`<div class="code-tabs">
 <div role="tablist" aria-label="Choose one"><button type="button" role="tab" id="tab:1:1:name" aria-controls="tab:1:1" aria-selected="true" tabindex="0">npm</button><button type="button" role="tab" id="tab:1:2:name" aria-controls="tab:1:2" aria-selected="false" tabindex="-1">pnpm 9</button></div>
 <div class="code" id="tab:1:1" data-shown>
 <div class="caption"><span class="tab-name">npm</span></div>`);
@@ -314,13 +334,31 @@ five</code></pre>
     expect(rest).toContain('id="tab:2:1"');
   });
 
-  it('keeps what a live example says', async () => {
-    const { live, html: page } = await draw('A\n\n```tsx live\n<A />\n```\n\n```tsx live=frame height=300\nb\n```');
-    expect(live).toEqual([
-      { line: 3, language: 'tsx', code: '<A />\n', frame: false, height: undefined },
-      { line: 7, language: 'tsx', code: 'b\n', frame: true, height: 300 },
-    ]);
-    expect(page).toContain('language-tsx');
+  it('are kept with what they say', () => {
+    const text =
+      '---\ntitle: x\n---\n\n> ```tsx live from="a b.tsx"\n> <A />\n> ```\n\n- a\n\n  ```ts check=no\n  b\n  ```';
+    for (const each of [text, text.replaceAll('\n', '\r\n')])
+      expect(read(each).blocks).toMatchObject([
+        { line: 5, code: '<A />\n', info: { language: 'tsx', from: 'a b.tsx', check: true, live: { frame: false } } },
+        { line: 11, code: 'b\n', info: { language: 'ts', check: false } },
+      ]);
+  });
+
+  it('have a place for a live example above the code, which is there from the start', async () => {
+    const { html: page, problems } = await draw(
+      '```tsx live\na\n```\n\n```js src/a.js live height=300\nb\n```\n\n```tsx live=frame from=c.tsx\nc\n```',
+    );
+    expect(problems).toEqual([]);
+    const [one, two, three] = page.split(/(?=<div class="code">)/);
+    expect(one).toMatch(
+      /^<div class="code">\n<div class="run" role="group" aria-label="Example 1" data-live="\/live\/1.js" data-failed="This example does not work\."><\/div>\n<div class="caption"><span class="sr-only">tsx<\/span><span class="checked"><svg.*<\/svg>Checked with ui 0\.1\.0 &lt;b&gt;<\/span><\/div>\n<pre/,
+    );
+    expect(two).toContain(
+      'aria-label="Example 2" data-live="/live/5.js" data-failed="This example does not work." data-height="300"></div>\n<div class="caption"><span>src/a.js</span></div>',
+    );
+    expect(three).toContain(
+      'aria-label="Example 3" data-live="/live/9.js" data-failed="This example does not work." data-frame></div>\n<div class="caption"><span>c.tsx</span></div>',
+    );
   });
 
   it.each([
@@ -334,7 +372,10 @@ five</code></pre>
     ['a.ts b.ts', '3 there is no "b.ts" for code'],
     ['live=yes', '3 "live" can only be "live" or "live=frame"'],
     ['live height=tall', '3 "height" must be a number'],
+    ['check=yes', '3 "check" can only be "check=no"'],
+    ['from=', '3 "from" must name a file'],
   ])('says what is wrong with %s', async (words, message) => {
+    expect((await draw(`A\n\n\`\`\`sh live\n\`\`\``)).problems).toEqual(['3 "live" works with tsx, ts, jsx and js']);
     expect((await draw(`A\n\n\`\`\`ts ${words}\na\nb\n\`\`\``)).problems[0]).toContain(message);
   });
 });

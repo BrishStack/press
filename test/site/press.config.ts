@@ -11,7 +11,7 @@ export default {
     { text: { en: 'Guide', bn: 'গাইড', ar: 'الدليل' }, to: '/start' },
     { text: { en: 'Leaves', bn: 'পাতা', ar: 'الأوراق' }, to: '/tea/leaf' },
   ],
-  side: { '/start': [{ text: { en: 'First steps', bn: 'শুরু করুন' }, pages: ['water', 'cups', 'everything'] }] },
+  side: { '/start': [{ text: { en: 'First steps', bn: 'শুরু করুন' }, pages: ['water', 'cups', 'everything', 'live'] }] },
   languages: {
     en: { name: 'English' },
     bn: { name: 'বাংলা', from: 'bn' },

@@ -1,18 +1,38 @@
 #!/usr/bin/env node
 // Installs the packed package into an empty project, beside the BrishStack packages it needs as peers, and builds
-// a site there. Then makes one with `init`, and shows it with `dev` and `preview`.
+// a site there, also one with a live example, and checks it. Then makes one with `init`, and shows it with `dev` and `preview`.
 //
 //   npm run build && npm run check:packed
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const siblings = [
-  ...['js/packages/signals', 'js/packages/core', 'js/packages/web', 'css', 'icons', 'primitives', 'ui'],
+  ...[
+    'js/packages/signals',
+    'js/packages/core',
+    'js/packages/web',
+    'js/packages/compiler',
+    'css',
+    'icons',
+    'primitives',
+    'ui',
+  ],
 ].map((name) => join(root, '..', name));
+const tsc = process.env.TSC ?? join(root, 'node_modules/.bin/tsc');
 const temp = mkdtempSync(join(tmpdir(), 'brishstack-press-packed-'));
 function report(label, passed, detail) {
   console.log(`${passed ? 'PASS' : 'FAIL'}  ${label}`);
@@ -97,6 +117,26 @@ defineConfig({ titel: 'Shop' });`,
     const css = readFileSync(join(app, 'dist/assets', files.find((name) => name.endsWith('.css')) ?? ''), 'utf8');
     report('with its own colour', css.includes('#7c2d92'), css.slice(0, 500));
   }
+  // A live example, and the check of it.
+  const example = (variant) =>
+    `# Tea\n\n\`\`\`tsx live\nimport { Button } from '@brishstack/ui/button';\n\nexport default () => <Button variant="${variant}">Pour</Button>;\n\`\`\`\n`;
+  const bspress = (...args) => spawnSync('npx', ['bspress', ...args], { cwd: app, encoding: 'utf8', timeout: 60_000 });
+  writeFileSync(join(app, 'docs/index.md'), example('primary'));
+  const without = bspress('check');
+  report('check says that TypeScript is missing', /npm install .*typescript/.test(without.stderr), without.stderr);
+  symlinkSync(join(dirname(dirname(tsc)), 'typescript'), join(app, 'node_modules/typescript'));
+  const good = bspress('check');
+  report('check finds no mistake', good.stdout.startsWith('Checked 1 page and 1 example: no prob'), good.stderr);
+  const checked = bspress('build', '--check');
+  const page = checked.status === 0 ? readFileSync(join(app, 'dist/index.html'), 'utf8') : '';
+  const script = /data-live="\/([^"]+)"/.exec(page)?.[1];
+  report('a live example has its script', script && existsSync(join(app, 'dist', script)), checked.stderr + page);
+  report('and says what it was checked with', page.includes('Checked with ui 0.'), page);
+  writeFileSync(join(app, 'docs/index.md'), example('nope'));
+  const mistake = bspress('check');
+  report('check tells a mistake', mistake.status === 1 && mistake.stderr.includes('docs/index.md:6 '), mistake.stderr);
+  rmSync(join(app, 'node_modules/typescript'));
+
   const wrong = spawnSync('npx', ['bspress', 'biuld'], { cwd: app, encoding: 'utf8', timeout: 60_000 });
   report('a mistake ends with an error', wrong.status === 1 && wrong.stderr.includes('biuld'), wrong.stderr);
 
@@ -146,7 +186,6 @@ defineConfig({ titel: 'Shop' });`,
     ...{ noEmit: true, strict: true, skipLibCheck: false, module: 'nodenext', target: 'es2022', types: [] },
   };
   writeFileSync(join(app, 'tsconfig.json'), JSON.stringify({ compilerOptions, files: ['press.config.ts'] }));
-  const tsc = process.env.TSC ?? join(root, 'node_modules/.bin/tsc');
   const types = spawnSync(tsc, ['-p', '.'], { cwd: app, encoding: 'utf8' });
   report('it has its types', types.status === 0, types.stdout);
 } finally {

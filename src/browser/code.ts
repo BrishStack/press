@@ -23,7 +23,7 @@ export function code(): void {
     const label = button.querySelector('span:last-child')!;
     const copy = label.textContent!;
     // Many buttons say the same: which block it is comes after.
-    const name = `${copy}: ${[...caption.children].map((part) => part.textContent).join(' ')}`;
+    const name = `${copy}: ${[...caption.querySelectorAll(':scope > :not(.checked)')].map((part) => part.textContent).join(' ')}`;
     button.setAttribute('aria-label', name);
     let timer: ReturnType<typeof setTimeout> | undefined;
     button.addEventListener('click', async () => {

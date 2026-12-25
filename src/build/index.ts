@@ -1,17 +1,20 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { escapeHtml } from '@brishstack/web/server';
-import { decode, toAddress } from '../address.js';
+import { decode, realPath, toAddress } from '../address.js';
+import { checkTypes, findTypeScript } from '../check/types.js';
 import { readConfig, type Settings } from '../config/index.js';
-import { fail, type Problem } from '../fail.js';
+import { fail, type Problem, withoutPaths } from '../fail.js';
+import { type Bundle, bundle, idOf } from '../live/bundle.js';
+import { type Example, findExamples, packagePlaces } from '../live/examples.js';
 import { createColours } from '../markdown/colours.js';
-import { render } from '../markdown/index.js';
+import { render, type Shown } from '../markdown/index.js';
 import { findPages, type Page } from '../pages/find.js';
 import { type Answer, createLinks } from '../pages/links.js';
 import { createSite, firstPages } from '../pages/site.js';
 import { type Texts, textsFor } from '../theme/texts.js';
 import type { View } from '../theme/view.js';
-import { drawBody, drawMoved, drawPage, SCRIPT, START_HASH, STYLE } from './document.js';
+import { drawBody, drawFrame, drawMoved, drawPage, LIVE, PLAIN, START_HASH } from './document.js';
 import { drawScript } from './script.js';
 import { drawStyle, findClasses } from './style.js';
 import { checkPaths, type Files, openOutput, writeFiles } from './write.js';
@@ -59,51 +62,139 @@ function checkNav({ nav, file }: Settings, address: (href: string) => Answer): P
 /** Tells all problems at once, each with its place. */
 function stopOn(problems: Problem[]): void {
   if (!problems.length) return;
-  const lines = problems.map(({ file, line, message }) => `\n  ${file}${line ? `:${line}` : ''} ${message}`);
-  fail(`${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}${lines.join('')}`);
+  const files = [...new Set(problems.map(({ file }) => file))];
+  const inOrder = files.flatMap((name) =>
+    problems.filter(({ file }) => file === name).sort((a, b) => (a.line ?? 0) - (b.line ?? 0)),
+  );
+  // Two examples may use the same file.
+  const lines = new Set(inOrder.map(({ file, line, message }) => `\n  ${file}${line ? `:${line}` : ''} ${message}`));
+  fail(`${lines.size} ${lines.size === 1 ? 'problem' : 'problems'}${[...lines].join('')}`);
 }
 
 /** What a guide became, and what it asked on the way. */
 interface Drawn {
   text: string;
   texts: Texts;
-  asked: { kind: 'link' | 'picture'; href: string; answer: string }[];
+  asked: { kind: 'link' | 'picture' | 'example'; about: string; answer: string }[];
   html: string;
 }
 
 export interface Site {
   pages: number;
+  /** How many of them TypeScript looked at. */
+  examples: number;
   files: Files;
 }
 
 /**
  * Gets ready to draw the site of these settings, as often as asked. A guide is read again each time, but its Markdown
  * is only drawn again when its text, or the answer to one of its links, is another one. `out` is not read,
- * and `onOutside` hears of the files outside the sources that guides link to.
+ * and `onOutside` hears of the files outside the sources that guides link to. `check` is for all that `bspress check`
+ * looks at, TypeScript included.
  */
 export async function createDrawing(
   settings: Settings,
   out: string,
-  onOutside?: (file: string) => void,
+  { check = false, onOutside }: { check?: boolean; onOutside?: (file: string) => void } = {},
 ): Promise<() => Promise<Site>> {
   const { folder } = settings;
   // Keeps the colours of code that is gone, which no page uses: `build` draws only once.
   const colours = await createColours();
   const before = new Map<string, Drawn>();
+  const typescript = check ? findTypeScript(packagePlaces(settings)) : undefined;
+
+  const timeOf = (file: string) => statSync(file, { throwIfNoEntry: false })?.mtimeMs;
+  let last: { key: string; made: Bundle } | undefined;
+  /** The scripts of the live examples: those of the last time, when nothing in them can be different. */
+  async function makeBundle(examples: Example[], known: Set<Example>): Promise<Bundle> {
+    const texts = examples.map(({ page, line, info, text, own }) => [
+      page.file,
+      line,
+      info.file,
+      !!info.live,
+      text,
+      own,
+    ]);
+    const keyOf = (used: string[]) => JSON.stringify([texts, used.map(timeOf)]);
+    if (last && last.key === keyOf(last.made.used)) return last.made;
+    const start = Date.now();
+    const made = await bundle(settings, examples, known);
+    // One that was changed meanwhile may be in it as it was before.
+    const isSure = !made.problems.length && made.used.every((file) => (timeOf(file) ?? start) < start);
+    last = isSure ? { key: keyOf(made.used), made } : undefined;
+    return made;
+  }
+
+  /** Checks the examples and makes the live ones ready to run. */
+  async function runExamples(pages: Page[]) {
+    const { examples, problems } = findExamples(settings, pages);
+    const checked = typescript ? examples.filter(({ info }) => info.check) : [];
+    const types = typescript && checked.length ? await checkTypes(settings, examples, typescript) : [];
+    const made = await makeBundle(examples, new Set(types.flatMap(({ example }) => example ?? [])));
+    // One mistake is told once.
+    const isKnown = ({ file, line }: Problem) => types.some((each) => each.file === file && each.line === line);
+    for (const { message, ...each } of [...types, ...made.problems.filter((each) => !isKnown(each))])
+      problems.push({ ...each, message: withoutPaths(withoutPaths(message, realPath(folder)), folder) });
+
+    const looked = new Set(checked.map(idOf));
+    /** Whether TypeScript looked at an example, and at each block that it imports. */
+    const isChecked = (example: Example): boolean => {
+      const needs = new Set([idOf(example)]);
+      // It grows on the way.
+      for (const id of needs) for (const each of made.needs.get(id) ?? []) needs.add(each);
+      return checked.includes(example) && [...needs].every((id) => looked.has(id));
+    };
+
+    const shown = new Map<Page, Map<number, Shown>>();
+    const files: Files = new Map(made.files);
+    for (const example of examples) {
+      const { page, line, info } = example;
+      const script = made.scripts.get(idOf(example));
+      if (!info.live || !script) continue;
+      const src = settings.base + script;
+      const { texts } = settings.languages.find(({ code }) => code === page.language)!;
+      // Two pages may show the same script, each in its language.
+      let frame = script.replace(/js$/, 'html');
+      for (let at = 2; files.has(frame); at++) frame = script.replace(/\.js$/, `-${at}.html`);
+      if (info.live.frame) files.set(frame, { text: drawFrame(src, page, texts, settings.base) });
+      const packages = made.packages.get(idOf(example)) ?? [`typescript ${typescript?.version}`];
+      const about = {
+        src: info.live.frame ? settings.base + frame : src,
+        checked: isChecked(example) ? packages.join(', ') : '',
+      };
+      shown.set(page, (shown.get(page) ?? new Map()).set(line, about));
+    }
+    const heights = new Set(examples.flatMap(({ info }) => info.live?.height ?? []));
+    const rules = [...heights]
+      .sort((a, b) => a - b)
+      .map((height) => `[data-height="${height}"]{min-height:${height}px}`);
+    const style = `@layer bs.components{${rules.join('')}}\n${made.css}`;
+    return { problems, checked, shown, files, classes: made.classes, style };
+  }
 
   return async () => {
     const { pages, problems } = findPages(settings, out);
     if (!pages.length)
       fail(`there is no guide in ${settings.sources.map(({ from }) => relative(folder, from) || '.').join(', ')}`);
-    const { address, pictures, ...find } = createLinks(settings, pages, out, onOutside);
-    const files: Files = new Map();
+    const { address, pictures, ...links } = createLinks(settings, pages, out, onOutside);
+    const live = await runExamples(pages);
+    problems.push(...live.problems);
+    if (check)
+      for (const { file, advice } of pages)
+        for (const [line, message] of advice) problems.push({ file: relative(folder, file), line, message });
+    const find = {
+      ...links,
+      example: (page: Page, line: string): Answer & Partial<Shown> =>
+        live.shown.get(page)?.get(Number(line)) ?? { src: '', checked: '' },
+    };
+    const files: Files = new Map(live.files);
     const site = createSite(settings, pages);
     const classes = new Set<string>();
-    const add = (path: string, view: View) => {
+    const add = (path: string, view: View, isLive = false) => {
       const body = drawBody(view);
       // Only the classes of the theme: those in a guide have rules of their own.
       findClasses(body.replace(view.html, ''), classes);
-      files.set(path, { text: drawPage(view, settings.base, body) });
+      files.set(path, { text: drawPage(view, settings.base, body, isLive) });
     };
 
     /** The HTML of a guide: that of the last time, when nothing in it can be different. */
@@ -113,7 +204,7 @@ export async function createDrawing(
       if (
         last?.text === page.text &&
         last.texts === texts &&
-        last.asked.every(({ kind, href, answer }) => JSON.stringify(find[kind](page, href)) === answer)
+        last.asked.every(({ kind, about, answer }) => JSON.stringify(find[kind](page, about)) === answer)
       )
         return last.html;
       const known = problems.length;
@@ -122,12 +213,17 @@ export async function createDrawing(
       const asked: Drawn['asked'] = [];
       const ask = (kind: 'link' | 'picture') => (href: string, line: number) => {
         const answer = find[kind](page, href);
-        asked.push({ kind, href, answer: JSON.stringify(answer) });
+        asked.push({ kind, about: href, answer: JSON.stringify(answer) });
         const { problem: message, ...target } = answer;
         if (message) problem(line, message);
         return target;
       };
-      const options = { colours, texts, link: ask('link'), picture: ask('picture'), problem };
+      const example = (line: number): Shown => {
+        const answer = find.example(page, String(line));
+        asked.push({ kind: 'example', about: String(line), answer: JSON.stringify(answer) });
+        return answer as Shown;
+      };
+      const options = { colours, texts, link: ask('link'), picture: ask('picture'), example, problem };
       const { html } = await render(page.text, options);
       // One with a problem is drawn again, to tell it again.
       if (problems.length === known) before.set(page.path, { text: page.text, texts, asked, html });
@@ -138,7 +234,7 @@ export async function createDrawing(
       const html = await drawGuide(page);
       // A page always has a first heading.
       const heading = page.headings.some(({ level }) => level === 1) ? '' : `<h1>${escapeHtml(page.title)}</h1>\n`;
-      add(toFile(page.path), site.guide(page, heading + html));
+      add(toFile(page.path), site.guide(page, heading + html), live.shown.has(page));
     }
     problems.push(...addMoved(settings, pages, address, files), ...checkNav(settings, address));
     for (const [path, view] of site.homes()) add(toFile(path), view);
@@ -151,11 +247,16 @@ export async function createDrawing(
     problems.push(...style.problems);
     stopOn(problems);
 
-    files.set(STYLE, { text: style.css });
-    files.set(SCRIPT, { text: await drawScript() });
+    files.set(PLAIN.style, { text: style.css });
+    files.set(PLAIN.script, { text: await drawScript('index') });
+    if (live.shown.size) {
+      const all = new Set([...classes, 'sr-only', ...live.classes]);
+      files.set(LIVE.style, { text: drawStyle(all, colours.css(), theme || undefined, live.style).css });
+      files.set(LIVE.script, { text: await drawScript('live') });
+    }
     for (const [path, file] of pictures) files.set(decode(path.slice(1)), { copy: file });
     checkPaths(files);
-    return { pages: pages.length, files };
+    return { pages: pages.length, examples: live.checked.length, files };
   };
 }
 
@@ -166,11 +267,17 @@ export interface Built {
 }
 
 /** Builds the site of a folder. Nothing is written when there is a problem. */
-export async function build(folder: string, out = 'dist'): Promise<Built> {
+export async function build(folder: string, out = 'dist', { check = false } = {}): Promise<Built> {
   const settings = await readConfig(folder);
   const output = openOutput(settings, resolve(folder, out));
-  const draw = await createDrawing(settings, output.folder);
+  const draw = await createDrawing(settings, output.folder, { check });
   const { pages, files } = await draw();
   writeFiles(output, files);
   return { pages, scriptHash: START_HASH };
+}
+
+/** Looks for everything that is wrong in the guides of a folder, and writes nothing. */
+export async function check(folder: string): Promise<Pick<Site, 'pages' | 'examples'>> {
+  const draw = await createDrawing(await readConfig(folder), realPath(resolve(folder, 'dist')), { check: true });
+  return draw();
 }

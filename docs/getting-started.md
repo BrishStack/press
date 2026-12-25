@@ -95,7 +95,15 @@ Hidden files, `node_modules` and links to other places on the disk are left out.
   docs/water.md:12 there is no section "#hot" in docs/index.md
 ```
 
-It finds links to guides, sections, files and pictures that are not there, two guides with one address, and mistakes in the settings.
+It finds links to guides, sections, files and pictures that are not there, two guides with one address, live examples that cannot run, and mistakes in the settings.
+
+To check the types in your examples and the order of the headings too, without building:
+
+```sh
+npx bspress check
+```
+
+It ends with code 1 when something is wrong, so it can stop a pull request. It needs TypeScript, and writes nothing. More in [checking the examples](writing.md#checking-the-examples).
 
 ## The output folder
 
@@ -114,12 +122,14 @@ The folder also gets a `404.html`. Many servers show it by themselves for an add
 
 ## On the server
 
-Every page can be read without JavaScript. One small script adds the button for light and dark, the copy buttons and the tabs.
+Every page can be read without JavaScript. One small script adds the button for light and dark, the copy buttons and the tabs. Pages with a [live example](writing.md#live-examples) load the scripts of their examples too, from your own server.
 
 If your server sends a Content Security Policy, allow the script of the site and the short one inside each page. The build prints what to write:
 
 ```text
 For a Content Security Policy: script-src 'self' 'sha256-…'
 ```
+
+Guides with `live=frame` also need `frame-src 'self'`, and `frame-ancestors` must allow `'self'`, if you have those. The components in your examples may need more.
 
 Next: [writing guides](writing.md), and [the settings](settings.md).

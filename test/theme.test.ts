@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { compile } from '@brishstack/css';
 import { createComponent } from '@brishstack/js';
 import { renderToString } from '@brishstack/web/server';
 import { describe, expect, it } from 'vitest';
@@ -454,5 +455,16 @@ describe('parts', () => {
     const view = { groups: [], nav: [], languages: [], headings: [], html: '', texts: english, kind: 'home' };
     for (const name of ['Side', 'Pager', 'OnThisPage'] as const)
       expect(renderToString(() => createComponent(parts[name], view as unknown as View))).toBe('');
+  });
+});
+
+describe('the classes of the theme', () => {
+  it('are none that css makes, as an example could bring those with it', () => {
+    const own = ['press.css', 'live.css'].map((name) =>
+      readFileSync(new URL(`../src/theme/${name}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''),
+    );
+    const names = new Set(own.join('\n').match(/(?<=\.)[a-z_][\w-]*/gi));
+    expect(names).toContain('caption');
+    expect(compile('@import "@brishstack/css";', { candidates: names }).classes).toEqual([]);
   });
 });

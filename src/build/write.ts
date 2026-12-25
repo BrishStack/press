@@ -8,8 +8,8 @@ import { fail } from '../fail.js';
 /** Lists the files that press made in the folder. Nothing else in there is ever changed. */
 export const MARK = '.bspress';
 
-/** What the output gets, by its path in there: a text, or the file to copy. */
-export type Files = Map<string, { text: string } | { copy: string }>;
+/** What the output gets, by its path in there: what it holds, or the file to copy. */
+export type Files = Map<string, { text: string | Uint8Array } | { copy: string }>;
 
 export interface Output {
   /** Its real path, so that it can be compared with others. */

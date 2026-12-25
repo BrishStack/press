@@ -2,9 +2,12 @@
  "files": [
   "404.html",
   "ar/index.html",
+  "assets/live.css",
+  "assets/live.js",
   "assets/press.css",
   "assets/press.js",
   "bn/index.html",
+  "bn/start/live/index.html",
   "bn/start/water/index.html",
   "cups/index.html",
   "index.html",
@@ -12,6 +15,7 @@
   "start/cups/index.html",
   "start/everything/index.html",
   "start/index.html",
+  "start/live/index.html",
   "start/water/index.html",
   "tea/leaf.png",
   "tea/leaf/index.html"

@@ -16,6 +16,9 @@ export function toAddress(path: string): string {
   return ['', ...parts.map((part) => encodeURIComponent(part.normalize('NFC'))), ''].join('/');
 }
 
+/** A path of the disk as the web writes it. */
+export const toPath = (path: string): string => path.replaceAll('\\', '/');
+
 /** Whether a file is in a folder, or is the folder itself. */
 export function isInside(folder: string, file: string): boolean {
   const path = relative(folder, file);

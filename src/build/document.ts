@@ -8,9 +8,10 @@ import type { View } from '../theme/view.js';
 const RIGHT_TO_LEFT = ['Arab', 'Hebr', 'Thaa', 'Syrc', 'Nkoo', 'Adlm', 'Rohg', 'Mand', 'Samr'];
 const quoted = (text: string) => escapeHtml(text, true);
 
-/** The one stylesheet and the one script, from the base of the site. */
-export const STYLE = 'assets/press.css';
-export const SCRIPT = 'assets/press.js';
+/** The stylesheet and the script of a page, from the base of the site. */
+export const PLAIN = { style: 'assets/press.css', script: 'assets/press.js' };
+/** Those of a page with live examples, which have all of the others in them. */
+export const LIVE = { style: 'assets/live.css', script: 'assets/live.js' };
 
 /** What a Content Security Policy needs to allow the script that stands in the page. */
 export const START_HASH = `'sha256-${createHash('sha256').update(START).digest('base64')}'`;
@@ -39,18 +40,37 @@ const MARKS = /(<[a-z][\w-]*) data-hk="\d+"| data-ht(?=>)|<!--.*?-->/g;
 export const drawBody = (view: View): string =>
   renderToString(() => createComponent(view.parts.Layout, view)).replace(MARKS, '$1');
 
+const loads = (base: string, { style, script }: typeof PLAIN) => [
+  `<script>${START}</script>`,
+  `<link rel="stylesheet" href="${quoted(base + style)}">`,
+  `<script type="module" src="${quoted(base + script)}"></script>`,
+];
+
 /** A whole page around its body. */
-export function drawPage({ site, title, description, language }: View, base: string, body: string): string {
+export function drawPage({ site, title, description, language }: View, base: string, body: string, isLive: boolean) {
   return draw(
     language,
     site && site !== title ? `${title} · ${site}` : title,
     [
       ...(description ? [`<meta name="description" content="${quoted(description)}">`] : []),
-      `<script>${START}</script>`,
-      `<link rel="stylesheet" href="${quoted(base + STYLE)}">`,
-      `<script type="module" src="${quoted(base + SCRIPT)}"></script>`,
+      ...loads(base, isLive ? LIVE : PLAIN),
     ],
     body,
+  );
+}
+
+/** The page of an example that has one of its own. `src` is the address of its script. */
+export function drawFrame(
+  src: string,
+  { title, language }: { title: string; language: string },
+  { example, failed }: Texts,
+  base: string,
+): string {
+  return draw(
+    language,
+    `${example}: ${title}`,
+    ['<meta name="robots" content="noindex">', ...loads(base, LIVE)],
+    `<main class="run" data-live="${quoted(src)}" data-failed="${quoted(failed)}"></main>`,
   );
 }
 

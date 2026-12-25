@@ -8,7 +8,7 @@ import { folder } from './folder.js';
 const TAGS =
   'h1 h2 h3 h4 h5 h6 p a em strong s code pre span ul ol li label input table thead tbody tr th td blockquote div hr br img sup section figure figcaption mark ins del button';
 const ATTRIBUTES =
-  'id href class title src alt role dir type disabled checked start width height tabindex aria-label aria-controls aria-selected data-shown';
+  'id href class title src alt role dir type disabled checked start width height tabindex aria-label aria-controls aria-selected data-shown data-live data-failed data-frame data-height';
 const TAG = new RegExp(
   `<(?:/(?:${TAGS.replaceAll(' ', '|')})|(?:${TAGS.replaceAll(' ', '|')})(?: (?:${ATTRIBUTES.replaceAll(' ', '|')})(?:="[^"<>]*")?)*)>`,
   'g',
@@ -23,6 +23,7 @@ async function draw(text: string) {
     texts: english,
     link: (href) => ({ href }),
     picture: (href) => ({ href }),
+    example: () => ({ src: '/x.js', checked: '' }),
     problem: () => {},
   });
   safe(html, text);
@@ -43,7 +44,17 @@ describe('hostile Markdown', () => {
   // Between them a space, which is a piece too.
   const pieces = [
     ...'# * ** _ ` ``` ~~~ > - 1. [ ] ( ) ![ [^1] [^1]: [^2]: [a]: | --- | :-: === ~~ " \' & \\ { } x'.split(' '),
-    ...['```ts mark=1', '```ts tab="a" live', '> [!NOTE]\n', '- [ ] ', '|\n|-|-|\n|', '[a](x "', '![a](', '# a'],
+    ...[
+      '```ts mark=1',
+      '```ts tab="a" live',
+      '```js live=frame height="3',
+      '> [!NOTE]\n',
+      '- [ ] ',
+      '|\n|-|-|\n|',
+      '[a](x "',
+      '![a](',
+      '# a',
+    ],
     ...[
       '<b onclick="x">',
       '<script>',
