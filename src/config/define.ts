@@ -1,4 +1,9 @@
 // The settings as people write them. Kept apart from reading them, so that this entry needs no other package.
+import type { Texts } from '../theme/texts.js';
+import type { Parts } from '../theme/view.js';
+
+/** A name that readers see: one for every language, or one for each, such as `{ en: 'Forms', bn: 'ফর্ম' }`. */
+export type Words = string | Record<string, string>;
 
 export interface Source {
   /** The folder of the guides, as seen from the settings file. */
@@ -10,9 +15,15 @@ export interface Source {
 }
 
 export interface SideGroup {
-  text: string;
+  text: Words;
   /** Names of guides without `.md`, as seen from the address of the group. */
   pages: string[];
+}
+
+export interface NavLink {
+  text: Words;
+  /** An address of this site, or one that starts with `https://`. */
+  to: string;
 }
 
 export interface Language {
@@ -20,6 +31,8 @@ export interface Language {
   name: string;
   /** The folder of its guides in each source. The first language has none. */
   from?: string;
+  /** Texts of the theme to change, or to add for a language that press does not know. */
+  texts?: Partial<Texts>;
 }
 
 export interface Config {
@@ -35,6 +48,12 @@ export interface Config {
   languages?: Record<string, Language>;
   /** Old addresses, and where they lead now. */
   moved?: Record<string, string>;
+  /** The links at the top of every page. */
+  nav?: NavLink[];
+  /** A CSS file that changes the values of the theme, such as `./theme.css`. */
+  theme?: string;
+  /** Parts of the page to use in place of those of the theme. */
+  parts?: Partial<Parts>;
 }
 
 /** The settings of a site, for `press.config.ts`. */

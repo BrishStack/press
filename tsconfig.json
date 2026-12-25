@@ -4,7 +4,7 @@
     "rootDir": ".",
     "noEmit": true,
     "types": ["node"],
-    "paths": { "@brishstack/press": ["./src/index.ts"] }
+    "paths": { "@brishstack/press": ["./src/index.ts"], "@brishstack/press/theme": ["./src/theme/index.ts"] }
   },
   "include": ["src", "test"]
 }

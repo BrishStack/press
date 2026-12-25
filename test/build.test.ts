@@ -31,12 +31,16 @@ describe('the sample site', () => {
     const site = fileURLToPath(new URL('site', import.meta.url));
     const out = join(folder(), 'out');
     await build(site, out);
+    // The style and the script are small on purpose, and nobody can read them.
+    const isPage = (file: string) => /^\.bspress$|\.html$/.test(file);
     const made = files(out);
-    for (const file of made)
-      if (!file.endsWith('.png'))
-        await expect(readFileSync(join(out, file), 'utf8')).toMatchFileSnapshot(`site/expected/${file}`);
-    expect(made.filter((file) => !file.endsWith('.png'))).toEqual(files(join(site, 'expected')));
-    expect(made.filter((file) => file.endsWith('.png'))).toEqual(['tea/leaf.png']);
+    // Each tag of the theme on a line of its own, so that a change can be read.
+    for (const file of made.filter(isPage))
+      await expect(readFileSync(join(out, file), 'utf8').replaceAll('><', '>\n<')).toMatchFileSnapshot(
+        `site/expected/${file}`,
+      );
+    expect(made.filter(isPage)).toEqual(files(join(site, 'expected')));
+    expect(made.filter((file) => !isPage(file))).toEqual(['assets/press.css', 'assets/press.js', 'tea/leaf.png']);
   });
 });
 
@@ -156,11 +160,23 @@ describe('addresses that moved', () => {
   ])('cannot be %j', async (moved, message) => {
     await expect(build(site(moved as Record<string, string>))).rejects.toThrow(message);
   });
+
+  it('cannot take the place of a first page that press makes', async () => {
+    const root = folder({
+      'docs/a.md': '',
+      'docs/bn/a.md': '',
+      'press.config.js': settings({
+        languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } },
+        moved: { '/BN': '/a' },
+      }),
+    });
+    await expect(build(root)).rejects.toThrow('press.config.js "moved./BN": the first page of বাংলা is at that address');
+  });
 });
 
 describe('the output folder', () => {
   const guides = { 'docs/index.md': '# A', 'docs/b.md': '# B', 'docs/p.png': png(1, 1) };
-  const made = ['.bspress', '404.html', 'assets/press.css', 'index.html'];
+  const made = ['.bspress', '404.html', 'assets/press.css', 'assets/press.js', 'index.html'];
 
   it('loses only what an earlier build made', async () => {
     const root = folder({ ...guides, 'docs/c/d.md': '# D', 'docs/index.md': '# A\n\n![p](p.png)' });
@@ -186,7 +202,7 @@ describe('the output folder', () => {
     await build(root, 'docs/public');
     writeFileSync(join(root, 'docs/public/new.md'), '# New');
     writeFileSync(join(root, 'docs/public/new.png'), png(1, 1));
-    expect(await build(root, 'docs/public')).toEqual({ pages: 2 });
+    expect(await build(root, 'docs/public')).toMatchObject({ pages: 2 });
     expect(files(join(root, 'docs/public'))).toEqual([...made, 'b/index.html', 'new.md', 'new.png'].sort());
     writeFileSync(join(root, 'docs/index.md'), '![x](public/new.png)');
     await expect(build(root, 'docs/public')).rejects.toThrow(
@@ -382,7 +398,7 @@ describe('bspress', () => {
     const root = folder({ 'docs/index.md': '# A' });
     expect(await run(root, 'build')).toEqual({
       code: 0,
-      text: expect.stringMatching(/^Built 1 page in dist \(\d+\.\d s\)$/),
+      text: expect.stringMatching(/^Built 1 page in dist \(\d+\.\d s\)\n.* script-src 'self' 'sha256-[\w+/]{43}='$/),
     });
     expect(await run(root, 'build', '--out', 'site')).toMatchObject({ code: 0 });
     expect(existsSync(join(root, 'site/index.html'))).toBe(true);

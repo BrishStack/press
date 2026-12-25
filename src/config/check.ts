@@ -1,4 +1,6 @@
 import { decode } from '../address.js';
+import { parts } from '../theme/index.js';
+import { english } from '../theme/texts.js';
 import type { Config } from './define.js';
 
 /** Throws when a value is not what the setting of this name takes. */
@@ -22,6 +24,10 @@ const address: Check = (value, name) => {
     wrong(name, 'must be an address without "..", "//", "?", "#", "\\" or "%00"');
   const first = parts.find(Boolean) ?? '';
   if (/^\.(?:git|bspress)$/i.test(first)) wrong(name, `cannot start with "/${first}"`);
+};
+
+const part: Check = (value, name) => {
+  if (typeof value !== 'function') wrong(name, 'must be a function that draws the part');
 };
 
 const isWeb = (value: string) => /^https?:\/\//.test(value) && URL.canParse(value);
@@ -79,13 +85,25 @@ const language: Check = (code, name) => {
   }
 };
 
+const texts = object(Object.fromEntries(Object.keys(english).map((name) => [name, text])));
+
+const words: Check = (value, name) => {
+  if (typeof value === 'string') return;
+  if (typeof value !== 'object') wrong(name, 'must be a text, or one for each language');
+  record(language, text)(value, name);
+  if (!Object.keys(value as object).length) wrong(name, 'must have a text');
+};
+
 const shape = object({
   title: text,
   base: address,
   sources: list(object({ from: text, at: address, edit }, ['from', 'at'])),
-  side: record(address, list(object({ text, pages: list(text) }, ['text', 'pages']))),
-  languages: record(language, object({ name: text, from: text }, ['name'])),
+  side: record(address, list(object({ text: words, pages: list(text) }, ['text', 'pages']))),
+  languages: record(language, object({ name: text, from: text, texts }, ['name'])),
   moved: record(address, target),
+  nav: list(object({ text: words, to: target }, ['text', 'to'])),
+  theme: text,
+  parts: object(Object.fromEntries(Object.keys(parts).map((name) => [name, part]))),
 });
 
 /** Throws when the settings cannot be used, and names the one that is wrong. */

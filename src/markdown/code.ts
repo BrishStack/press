@@ -1,5 +1,7 @@
 import type { MarkdownIt } from 'markdown-it';
+import type { Texts } from '../theme/texts.js';
 import type { Colours } from './colours.js';
+import { scroller } from './scroller.js';
 
 type Mark = 'mark' | 'ins' | 'del';
 const LINES: Record<string, Mark> = { mark: 'mark', add: 'ins', remove: 'del' };
@@ -18,6 +20,10 @@ export interface CodeInfo {
   language: string;
   file?: string;
   tab?: string;
+  /** Of a block in a row of tabs. */
+  id?: string;
+  /** Whether it is the one that shows at the start. */
+  first?: boolean;
   marks: Map<number, Mark>;
   live?: { frame: boolean; height: number | undefined };
 }
@@ -65,10 +71,13 @@ export function readInfo(info: string, code: string, problem: (message: string) 
   return result;
 }
 
-/** A code block as HTML. Marked lines are elements of their own kind, so they are not told by colour alone. */
-export function drawCode(md: MarkdownIt, code: string, info: CodeInfo, colours: Colours): string {
+/**
+ * A code block as HTML, with a line above it for its name and the copy button. Marked lines are elements of their own
+ * kind, so they are not told by colour alone.
+ */
+export function drawCode(md: MarkdownIt, code: string, info: CodeInfo, colours: Colours, texts: Texts): string {
   const { escapeHtml } = md.utils;
-  const { language, file, tab, marks } = info;
+  const { language, file, tab, id, first, marks } = info;
   const lines = colours.lines(code.replace(/\n$/, ''), language).map((runs, at) => {
     const line = runs
       .map(({ text, name }) => (name ? `<span class="${name}">${escapeHtml(text)}</span>` : escapeHtml(text)))
@@ -78,9 +87,13 @@ export function drawCode(md: MarkdownIt, code: string, info: CodeInfo, colours: 
   });
   const type = language ? ` class="language-${escapeHtml(language)}"` : '';
   // Code runs from left to right on every page.
-  const pre = `<pre dir="ltr"><code${type}>${lines.join('\n')}</code></pre>\n`;
-  const caption = [tab, file].filter((part) => part !== undefined).join(' · ');
-  if (!caption) return pre;
-  const data = tab === undefined ? '' : ` data-tab="${escapeHtml(tab)}"`;
-  return `<figure class="code"${data}>\n<figcaption>${escapeHtml(caption)}</figcaption>\n${pre}</figure>\n`;
+  const name = escapeHtml(file ?? tab ?? (language || texts.code));
+  const pre = `<pre dir="ltr"${scroller(name)}><code${type}>${lines.join('\n')}</code></pre>\n`;
+  // The row of tabs has the name of the tab already.
+  const own = tab === undefined ? '' : `<span class="tab-name">${escapeHtml(tab)}</span>`;
+  const rest = file === undefined && tab !== undefined ? '' : `<span>${name}</span>`;
+  const data = id === undefined ? '' : ` id="${id}"${first ? ' data-shown' : ''}`;
+  // The script makes panels of those in tabs, which a figure cannot be.
+  const [box, line] = id === undefined ? ['figure', 'figcaption'] : ['div', 'div'];
+  return `<${box} class="code"${data}>\n<${line} class="caption">${own}${rest}</${line}>\n${pre}</${box}>\n`;
 }

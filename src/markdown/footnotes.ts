@@ -1,4 +1,5 @@
 import type { MarkdownIt, StateBlock, StateInline, Token } from 'markdown-it';
+import type { Texts } from '../theme/texts.js';
 import { html } from './html.js';
 
 const REFERENCE = /\[\^([^\]\s]{1,200})\]/y;
@@ -87,16 +88,17 @@ export function placeFootnotes(tokens: Token[]): Token[] {
   for (const label of order) count(texts.get(label)!);
   if (!order.length) return main;
 
-  main.push(html('html_block', '<section class="footnotes" role="doc-endnotes">\n<ol>\n'));
+  main.push(Object.assign(html('html_block', ''), { type: 'footnotes_open' }));
   for (const [at, label] of order.entries()) {
     const text = texts.get(label)!;
-    const back = uses.get(label)!.map((id) => `<a href="#${id}" role="doc-backlink">↩</a>`);
+    const back = Object.assign(html('html_inline', ''), { type: 'footnote_back', meta: { ids: uses.get(label)! } });
     const last = text.at(-1)?.type === 'paragraph_close' ? text.at(-2)?.children : undefined;
-    last?.push(html('html_inline', ` ${back.join(' ')}`));
+    last?.push(html('html_inline', ' '), back);
     // One by one: a very long footnote has more parts than a call can take.
     main.push(html('html_block', `<li id="fn:${at + 1}">\n`));
     for (const token of text) main.push(token);
-    main.push(html('html_block', last ? '</li>\n' : `${back.join(' ')}\n</li>\n`));
+    if (!last) main.push(back, html('html_block', '\n'));
+    main.push(html('html_block', '</li>\n'));
   }
   main.push(html('html_block', '</ol>\n</section>\n'));
   return main;
@@ -105,6 +107,20 @@ export function placeFootnotes(tokens: Token[]): Token[] {
 export function footnotes(md: MarkdownIt): void {
   md.block.ruler.before('reference', 'footnote', explanation, { alt: ['paragraph', 'reference'] });
   md.inline.ruler.after('image', 'footnote_ref', reference);
+  const { escapeHtml } = md.utils;
+  md.renderer.rules.footnotes_open = (_tokens, _at, _options, env) =>
+    `<section class="footnotes" role="doc-endnotes" aria-label="${escapeHtml((env!.texts as Texts).footnotes)}">\n<ol>\n`;
+  md.renderer.rules.footnote_back = (tokens, at, _options, env) => {
+    const ids = tokens[at]!.meta!.ids as string[];
+    const name = escapeHtml((env!.texts as Texts).back);
+    // The sign after the arrow keeps it a letter, not a picture.
+    return ids
+      .map((id, use) => {
+        const label = ids.length > 1 ? `${name} (${use + 1})` : name;
+        return `<a href="#${id}" role="doc-backlink" aria-label="${label}">↩\uFE0E</a>`;
+      })
+      .join(' ');
+  };
   md.renderer.rules.footnote_ref = (tokens, at) => {
     const { number, id } = tokens[at]!.meta as { number: number; id: string };
     return `<sup><a href="#fn:${number}" id="${id}" role="doc-noteref">${number}</a></sup>`;

@@ -4,6 +4,7 @@ import { decode, isInside, realPath, toAddress } from '../address.js';
 import type { Settings, SiteSource } from '../config/index.js';
 import type { Target } from '../markdown/index.js';
 import { isIndex, type Page, place } from './find.js';
+import { firstPages } from './site.js';
 import { pictureSize, pictureType } from './picture.js';
 
 /** Where something leads, or why it cannot. */
@@ -37,6 +38,7 @@ export function createLinks(settings: Settings, pages: Page[], out?: string) {
   const show = (file: string) => relative(folder, file);
   const inSite = (path: string) => base + path.slice(1);
   const byPath = new Map(pages.map((page) => [page.path, page]));
+  const firsts = firstPages(settings, pages);
   /** By file, and by folder for the page of one. A file can be in two sources. */
   const byFile = new Map<string, Page[]>();
   const add = (file: string, page: Page) => {
@@ -80,8 +82,13 @@ export function createLinks(settings: Settings, pages: Page[], out?: string) {
   /** An address of the site itself, such as `/ui/select#size`. */
   function address(href: string): Answer {
     const [, path = '', rest = ''] = /^([^?#]*)(.*)$/s.exec(href)!;
-    const page = byPath.get(toAddress(decode(path)));
-    return page ? toPage(page, rest, false) : { problem: `there is no page at ${decode(path)}` };
+    const to = toAddress(decode(path));
+    const page = byPath.get(to);
+    if (page) return toPage(page, rest, false);
+    // A first page that press makes. It has no sections.
+    return firsts.has(to) && !/#./.test(rest)
+      ? { href: inSite(to) + rest }
+      : { problem: `there is no page at ${decode(path)}` };
   }
 
   function link(from: Page, href: string): Answer {

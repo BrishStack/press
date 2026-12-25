@@ -1,0 +1,10 @@
+// The script of every page. The pages work without it: each part here finds what it needs, or does nothing.
+import { code } from './code.js';
+import { headings } from './headings.js';
+import { menus } from './menus.js';
+import { scrollers } from './scrollers.js';
+import { tabs } from './tabs.js';
+import { theme } from './theme.js';
+
+for (const start of [theme, menus, code, tabs, scrollers, headings]) start();
+document.documentElement.dataset.js = 'on';

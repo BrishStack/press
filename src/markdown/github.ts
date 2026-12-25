@@ -1,4 +1,5 @@
 import type { MarkdownIt, StateCore, Token } from 'markdown-it';
+import type { Texts } from '../theme/texts.js';
 import { html } from './html.js';
 
 const NOTE = /^\[!(note|tip|important|warning|caution)\][ \t]*(?:\n|$)/i;
@@ -21,7 +22,7 @@ function note(state: StateCore, at: number): void {
     ['class', `note note-${kind}`],
     ['role', 'note'],
   ];
-  const title = html('html_block', `<p class="note-title">${kind[0]!.toUpperCase()}${kind.slice(1)}</p>\n`);
+  const title = Object.assign(html('html_block', ''), { type: 'note_title', meta: { kind } });
   text.content = text.content.replace(NOTE, '');
   if (text.map) text.map = [text.map[0] + 1, text.map[1]];
   tokens.splice(at + 1, alone ? 3 : 0, title);
@@ -38,6 +39,10 @@ function task(tokens: Token[], at: number): void {
 }
 
 export function github(md: MarkdownIt): void {
+  md.renderer.rules.note_title = (tokens, at, _options, env) => {
+    const text = (env!.texts as Texts)[tokens[at]!.meta!.kind as 'note'];
+    return `<p class="note-title">${md.utils.escapeHtml(text)}</p>\n`;
+  };
   md.core.ruler.before('inline', 'github', (state) => {
     // `tokens` grows by a title now and then.
     for (let at = 0; at < state.tokens.length; at++) {

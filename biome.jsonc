@@ -36,6 +36,15 @@
       }
     }
   },
+  "overrides": [
+    {
+      // In the order of the page, and not of how exact a selector is.
+      "includes": ["src/theme/press.css"],
+      "linter": {
+        "rules": { "style": { "noDescendingSpecificity": "off" }, "complexity": { "noImportantStyles": "off" } }
+      }
+    }
+  ],
   "assist": {
     "enabled": false
   }

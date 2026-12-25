@@ -1,0 +1,66 @@
+import type { Renderable } from '@brishstack/js';
+// Brings the types of the elements in JSX.
+import type {} from '@brishstack/web';
+import type { Heading } from '../markdown/heading.js';
+import type { Texts } from './texts.js';
+
+export interface PageLink {
+  text: string;
+  href: string;
+  /** `page` for the page itself, `true` for a part of the site that it is in. */
+  current?: 'page' | 'true' | undefined;
+  /** A second thing to say about it, such as the address of a package. */
+  note?: string | undefined;
+}
+export interface PageGroup {
+  /** None for pages that stand in no group. */
+  text?: string | undefined;
+  links: PageLink[];
+}
+export interface LanguageLink extends PageLink {
+  /** Such as `bn`. */
+  code: string;
+}
+
+/** All that a part of the page can show. Every part gets the whole of it. Texts in it are not yet escaped. */
+export interface View {
+  kind: 'guide' | 'home' | 'missing';
+  /** The name of the site. */
+  site: string | undefined;
+  /** The address of the first page in this language. */
+  home: string;
+  title: string;
+  /** Empty when there is none. */
+  description: string;
+  /** The guide as HTML, ready to be used. Empty when the page comes from no guide. */
+  html: string;
+  headings: Heading[];
+  /** Such as `bn`. */
+  language: string;
+  texts: Texts;
+  /** The links at the top. */
+  nav: PageLink[];
+  /** This page in every language of the site. Empty when there is only one. */
+  languages: LanguageLink[];
+  /** The side list. */
+  groups: PageGroup[];
+  before: PageLink | undefined;
+  next: PageLink | undefined;
+  /** Where the guide can be edited. */
+  edit: string | undefined;
+  parts: Parts;
+}
+
+/** Draws a part of the page. It runs while the site is built, never in the browser. */
+export type Part = (view: View) => Renderable;
+
+export interface Parts {
+  /** The whole page, with the others in it. */
+  Layout: Part;
+  Header: Part;
+  Side: Part;
+  OnThisPage: Part;
+  Pager: Part;
+  Home: Part;
+  Missing: Part;
+}

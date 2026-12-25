@@ -1,0 +1,5 @@
+[
+  { "file": "assets/press.js", "budget": 2000 },
+  { "file": "assets/press.css", "budget": 8000 },
+  { "file": "start/everything/index.html", "budget": 5000 }
+]

@@ -1,0 +1,458 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { createComponent } from '@brishstack/js';
+import { renderToString } from '@brishstack/web/server';
+import { describe, expect, it } from 'vitest';
+import { build } from '../src/build/index.js';
+import { findClasses } from '../src/build/style.js';
+import type { Config } from '../src/index.js';
+import { parts, type View } from '../src/theme/index.js';
+import { english, textsFor } from '../src/theme/texts.js';
+import { folder, settings } from './folder.js';
+
+type Files = Record<string, string>;
+
+/** Builds a site, and gives a way to read its files. */
+async function make(files: Files, config: Config = {}) {
+  const root = folder({ 'press.config.js': settings(config), ...files });
+  await build(root);
+  const read = (path: string) => readFileSync(join(root, 'dist', path), 'utf8');
+  return { root, read, has: (path: string) => existsSync(join(root, 'dist', path)) };
+}
+/** The part of a page with this start tag, up to the next end tag of its kind. */
+const part = (html: string, start: string, tag: string) => {
+  const at = html.indexOf(start);
+  return at < 0 ? '' : html.slice(at, html.indexOf(`</${tag}>`, at));
+};
+const side = (html: string) => part(html, '<nav class="side', 'nav');
+/** The links in some HTML: their text, where they lead, and whether it is here. */
+const links = (html: string) =>
+  [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/g)].map(([, attributes = '', text = '']) => {
+    const [, href] = / href="([^"]*)"/.exec(attributes) ?? [];
+    const [, current] = / aria-current="([^"]*)"/.exec(attributes) ?? [];
+    return [text.replace(/<[^>]*>/g, ''), href, ...(current ? [current] : [])].join(' ');
+  });
+
+describe('the side list', () => {
+  const files = {
+    'docs/index.md': '# Tea',
+    'docs/ui/select.md': '# Select',
+    'docs/ui/checkbox.md': '# Checkbox',
+    // What is left of its folder is one page: no name above it.
+    'docs/ui/z.md': '# Z',
+    'docs/water.md': '# Water',
+    'docs/cups/README.md': '# All cups',
+    'docs/cups/small.md': '# Small',
+    'docs/pots/big.md': '# Big',
+    'docs/pots/old/tin.md': '# Tin',
+  };
+  const config: Config = { side: { '/ui': [{ text: 'Forms & more', pages: ['checkbox', 'select'] }] } };
+
+  it('has the groups of the settings, then the folders', async () => {
+    const { read } = await make(files, config);
+    const list = side(read('ui/select/index.html'));
+    expect(list.match(/<p [^>]*>[^<]*/g)?.map((each) => each.replace(/<.*>/, ''))).toEqual([
+      'Forms &amp; more',
+      'All cups',
+      'Pots',
+    ]);
+    expect(links(list)).toEqual([
+      'Checkbox /ui/checkbox/',
+      'Select /ui/select/ page',
+      'Tea /',
+      'Z /ui/z/',
+      'Water /water/',
+      'All cups /cups/',
+      'Small /cups/small/',
+      'Big /pots/big/',
+      'Tin /pots/old/tin/',
+    ]);
+    // What the closed menu of a phone says.
+    expect(list).toMatch(/<summary[\s\S]*>Menu: <\/span>Forms &amp; more, Select<\/span>/);
+  });
+
+  it('gives the pages before and after, in its own order', async () => {
+    const { read } = await make(files, config);
+    const pager = (path: string) => links(part(read(path), '<nav class="mt-9', 'nav'));
+    expect(pager('ui/select/index.html')).toEqual(['BeforeCheckbox /ui/checkbox/', 'NextTea /']);
+    expect(pager('ui/checkbox/index.html')).toEqual(['NextSelect /ui/select/']);
+    expect(pager('pots/old/tin/index.html')).toEqual(['BeforeBig /pots/big/']);
+  });
+
+  it('shows one source in one language', async () => {
+    const { read } = await make(
+      { 'a/index.md': '# A', 'a/bn/index.md': '# ক', 'b/one.md': '# One', 'b/two.md': '# Two' },
+      {
+        sources: [
+          { from: 'a', at: '/' },
+          { from: 'b', at: '/b' },
+        ],
+        languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } },
+      },
+    );
+    expect(links(side(read('b/one/index.html')))).toEqual(['One /b/one/ page', 'Two /b/two/']);
+    expect(links(side(read('bn/index.html')))).toEqual(['ক /bn/ page']);
+    expect(read('index.html')).not.toContain('rel="next"');
+  });
+});
+
+describe('the links at the top', () => {
+  const files = { 'docs/index.md': '', 'docs/ui/index.md': '', 'docs/ui/a.md': '', 'docs/uix.md': '' };
+  const nav = [
+    { text: 'Home', to: '/' },
+    { text: 'Parts', to: '/ui' },
+    { text: 'A', to: '/ui/a#a' },
+    { text: 'Code', to: 'https://x.y/?a&b' },
+  ];
+  const top = (html: string) => links(part(html, '<nav class="hidden lg:block"', 'nav'));
+
+  it('mark the one nearest to the page', async () => {
+    const { read } = await make({ ...files, 'docs/ui/a.md': '# A', 'docs/ui/b.md': '' }, { nav, base: '/x' });
+    const rest = ['Code https://x.y/?a&amp;b'];
+    expect(top(read('index.html'))).toEqual(['Home /x/ page', 'Parts /x/ui/', 'A /x/ui/a/#a', ...rest]);
+    expect(top(read('ui/index.html'))[1]).toBe('Parts /x/ui/ page');
+    expect(top(read('ui/b/index.html'))[1]).toBe('Parts /x/ui/ true');
+    expect(top(read('ui/a/index.html')).slice(1, 3)).toEqual(['Parts /x/ui/', 'A /x/ui/a/#a page']);
+    for (const other of ['uix/index.html', '404.html']) expect(top(read(other)).join()).not.toMatch(/ (page|true)\b/);
+  });
+
+  it('are in the menu too', async () => {
+    const { read } = await make({ ...files, 'docs/ui/a.md': '# A' }, { nav });
+    expect(links(side(read('index.html')))).toContain('Parts /ui/');
+    expect(links(side(read('404.html')))).toHaveLength(4);
+  });
+
+  it('keep a section in another language only where that page has it', async () => {
+    const { read } = await make(
+      { 'docs/a.md': '## Water\n\n## Tea', 'docs/bn/a.md': '## পানি\n\n## Tea' },
+      {
+        languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } },
+        nav: ['?x#water', '#tea', '#top'].map((rest) => ({ text: 'A', to: `/a${rest}` })),
+      },
+    );
+    const to = (page: string) => top(read(page)).map((link) => link.split(' ')[1]);
+    expect(to('a/index.html')).toEqual(['/a/?x#water', '/a/#tea', '/a/#top']);
+    expect(to('bn/a/index.html')).toEqual(['/bn/a/?x', '/bn/a/#tea', '/bn/a/#top']);
+  });
+
+  it('must lead somewhere', async () => {
+    await expect(make(files, { nav: [{ text: 'A', to: '/nope' }] })).rejects.toThrow(
+      'press.config.js "nav[0].to": there is no page at /nope',
+    );
+    await expect(make(files, { nav: [{ text: 'A', to: '/ui#x' }] })).rejects.toThrow('there is no section "#x"');
+  });
+});
+
+describe('languages', () => {
+  const files = {
+    'docs/index.md': '# Tea',
+    'docs/cups/small.md': '# Small',
+    'docs/water.md': '# Water',
+    'docs/bn/index.md': '# চা',
+    'docs/bn/cups/small.md': '# ছোট',
+  };
+  const languages: Config['languages'] = {
+    en: { name: 'English' },
+    bn: { name: 'বাংলা', from: 'bn', texts: { next: 'তারপর' } },
+  };
+  const chosen = (html: string) => links(part(html, '<details class="menu relative"', 'details'));
+
+  it('lead to the same page, or to the first one', async () => {
+    const { read } = await make(files, { languages });
+    expect(chosen(read('cups/small/index.html'))).toEqual(['English /cups/small/ true', 'বাংলা /bn/cups/small/']);
+    expect(chosen(read('bn/cups/small/index.html'))).toEqual(['English /cups/small/', 'বাংলা /bn/cups/small/ true']);
+    expect(chosen(read('water/index.html'))[1]).toBe('বাংলা /bn/');
+    expect(read('water/index.html')).toContain('hreflang="bn" lang="bn"');
+  });
+
+  it('are left out when there is one, or no guide in the others', async () => {
+    expect((await make({ 'docs/a.md': '' })).read('a/index.html')).not.toContain('hreflang');
+    const { read, has } = await make({ 'docs/a.md': '', 'docs/bn/x.txt': '' }, { languages });
+    expect(read('a/index.html')).not.toContain('hreflang');
+    expect(has('bn/index.html')).toBe(false);
+  });
+
+  it('have the texts of the theme, of the settings, and of the links', async () => {
+    const { read } = await make(files, {
+      languages,
+      side: { '/cups': [{ text: { en: 'Cups', bn: 'কাপ' }, pages: ['small'] }] },
+      nav: [
+        { text: { en: 'Cups', bn: 'কাপ' }, to: '/cups/small' },
+        { text: 'Water', to: '/water' },
+      ],
+    });
+    const page = read('bn/cups/small/index.html');
+    for (const text of ['মূল লেখায় যান', 'তারপর', 'মেনু: </span>কাপ, ছোট']) expect(page).toContain(text);
+    expect(page).not.toContain('Next');
+    // To the Bangla page where there is one.
+    expect(links(part(page, '<nav class="hidden lg:block"', 'nav'))).toEqual([
+      'কাপ /bn/cups/small/ page',
+      'Water /water/',
+    ]);
+  });
+
+  it('that press does not know are in English, but for what the settings say', () => {
+    expect(textsFor('bn-BD').note).toBe('মনে রাখুন');
+    expect(textsFor('fr', { note: 'Note !' })).toEqual({ ...english, note: 'Note !' });
+  });
+
+  it('have every text of the theme in Bangla', () => {
+    for (const [name, text] of Object.entries(textsFor('bn'))) expect(text, name).toMatch(/[\u0980-\u09FF]/);
+  });
+});
+
+describe('the first page', () => {
+  const home = (html: string) => part(html, '<div class="guide home">', 'main');
+
+  it('is the guide itself, larger, when it says so', async () => {
+    const text = '---\nhome: true\n---\n# Build\n\nPick.\n\n[Start](a.md)\n\nSee [a](a.md).\n\n- [Do](a.md) `@x/a`\n';
+    const { read } = await make({ 'docs/index.md': text, 'docs/a.md': '# A' });
+    expect(home(read('index.html'))).toContain('<h1 id="build">Build</h1>');
+    expect(home(read('index.html'))).toContain('<li><a href="/a/">Do</a> <code>@x/a</code></li>');
+    // A link alone is the thing to do.
+    expect(home(read('index.html'))).toContain('<p class="action"><a href="/a/">Start</a></p>\n<p>See');
+    expect(read('index.html')).not.toContain('rel="next"');
+    expect(home(read('a/index.html'))).toBe('');
+  });
+
+  it('has buttons only for links that stand alone in the page itself', async () => {
+    const text =
+      '---\nhome: true\n---\n[A](a.md)\n\n- [B](a.md)\n\n- [C](a.md)\n\n> [D](a.md)\n\nx[^1]\n\n[^1]: [E](a.md)\n\n    f';
+    const { read } = await make({ 'docs/index.md': text, 'docs/a.md': '' });
+    expect(read('index.html').match(/<p class="action">.*/g)).toEqual(['<p class="action"><a href="/a/">A</a></p>']);
+  });
+
+  it('is made from the groups when there is no guide for it', async () => {
+    const { read } = await make(
+      { 'docs/a.md': '# <A>', 'docs/b/c.md': '# C', 'docs/b/d.md': '[x](/)' },
+      { title: 'Tea' },
+    );
+    const page = home(read('index.html'));
+    expect(page).toContain('<h1>Tea</h1>');
+    expect(page).toContain('<h2>B</h2>');
+    expect(links(page)).toEqual(['Start reading /a/', '&lt;A&gt; /a/', 'C /b/c/', 'D /b/d/']);
+    expect(read('index.html')).toContain('<title>Tea</title>');
+  });
+
+  it('names the sources when there are several, in every language', async () => {
+    const { read } = await make(
+      { 'u/index.md': '# The parts', 'j/b.md': '# B', 'j/bn/b.md': '# খ' },
+      {
+        sources: [
+          { from: 'u', at: '/ui' },
+          { from: 'j', at: '/js' },
+        ],
+        languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } },
+      },
+    );
+    expect(links(home(read('index.html')))).toEqual(['Start reading /ui/', 'The parts /ui/', 'Js /js/b/']);
+    expect(home(read('index.html'))).toContain('<code>/ui</code>');
+    expect(links(home(read('bn/index.html')))).toEqual(['পড়া শুরু করুন /bn/js/b/', 'খ /bn/js/b/']);
+  });
+
+  it('is there when all guides are in another language', async () => {
+    const languages = { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } };
+    const { read } = await make({ 'docs/bn/a.md': '# ক' }, { languages });
+    expect(links(home(read('index.html')))).toContain('ক /bn/a/');
+  });
+
+  it('can be linked to, but has no sections', async () => {
+    await expect(make({ 'docs/a.md': '[x](/#y)' })).rejects.toThrow('there is no page at /');
+  });
+});
+
+describe('the other pages', () => {
+  it('the one for a wrong address speaks the first language', async () => {
+    const { read } = await make({ 'docs/a.md': '' }, { base: '/x', languages: { bn: { name: 'বাংলা' } } });
+    expect(read('404.html')).toContain('<html lang="bn" dir="ltr">');
+    expect(read('404.html')).toContain('<h1>পাতাটি পাওয়া যায়নি</h1>');
+    expect(read('404.html')).toContain('<a href="/x/">প্রথম পাতায় যান</a>');
+  });
+
+  it('the one for an address that moved speaks the language of the new one', async () => {
+    const languages = { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } };
+    const { read } = await make({ 'docs/a.md': '', 'docs/bn/a.md': '# ক' }, { languages, moved: { '/old': '/bn/a' } });
+    expect(read('old/index.html')).toContain('<html lang="bn"');
+    expect(read('old/index.html')).toContain('<h1>এই পাতার ঠিকানা বদলেছে</h1>');
+  });
+});
+
+describe('a guide', () => {
+  it('has a list of its headings, and a link to change it', async () => {
+    const { read } = await make(
+      { 'docs/a b.md': '# A\n\n## One & two\n\n### ছোট\n\n#### Deep' },
+      { sources: [{ from: 'docs', at: '/', edit: 'https://x.y/edit/main/$&/:path' }] },
+    );
+    const aside = part(read('a b/index.html'), '<aside', 'aside');
+    expect(links(aside)).toEqual([
+      'One &amp; two #one--two',
+      `ছোট #${encodeURIComponent('ছোট')}`,
+      'Edit this page https://x.y/edit/main/$&amp;/a%20b.md',
+    ]);
+  });
+
+  it('keeps texts as texts, wherever they stand', async () => {
+    const bad = '"><img src=x onerror=alert(1)></title></script>{{x}}';
+    const { read } = await make(
+      {
+        'docs/index.md': `---\ntitle: '${bad}'\ndescription: '${bad}'\n---\n\n## \\"><img src=x>\n\n\`\`\`ts tab="${bad.replaceAll('"', "'")}"\n\`\`\``,
+        'docs/b.md': `---\ntitle: '${bad}'\n---`,
+      },
+      {
+        title: bad,
+        nav: [{ text: bad, to: '/b' }],
+        side: { '/': [{ text: bad, pages: ['index', 'b'] }] },
+        languages: {
+          en: { name: bad, texts: Object.fromEntries(Object.keys(english).map((name) => [name, bad])) },
+        },
+      },
+    );
+    for (const file of ['index.html', 'b/index.html', '404.html']) {
+      expect(read(file), file).not.toContain('<img');
+      expect(read(file).match(/<\/title>/g)).toHaveLength(1);
+      expect(read(file).match(/<\/script>/g)).toHaveLength(2);
+      // Outside the quotes of its values, no tag has a listener.
+      for (const [tag] of read(file).matchAll(/<[a-z][^<>]*>/g))
+        expect(tag.replace(/"[^"]*"/g, '')).not.toMatch(/\son\w+\s*=/);
+    }
+  });
+
+  it('has no marks for a browser to take it over, and no inline styles', async () => {
+    const { read } = await make({ 'docs/index.md': '# A\n\n`<p data-hk="1" data-ht>` and <!-- x --> data-hk="2"' });
+    expect(read('index.html')).toContain('<code>&lt;p data-hk=&quot;1&quot; data-ht&gt;</code>');
+    expect(read('index.html').replace(/<code>.*?<\/code>/g, '')).not.toMatch(/<[^>]* (data-hk="|data-ht>|style=)|<!--/);
+  });
+});
+
+describe('the look', () => {
+  it('has the classes of the theme and the values of the user, theirs last', async () => {
+    const { read } = await make(
+      {
+        'docs/a.md': '',
+        'theme.css':
+          '@import "@brishstack/css";\n@import "@brishstack/ui/theme.css";\n@theme { --color-primary: #7c2d92; }\n@theme dark { --color-primary: #e0b0ff; }\n.guide h1 { color: var(--color-primary) }',
+      },
+      { theme: './theme.css' },
+    );
+    const css = read('assets/press.css');
+    expect(css).toContain('--color-primary:#7c2d92');
+    expect(css.lastIndexOf('--color-primary:#e0b0ff')).toBeGreaterThan(css.indexOf('--color-canvas:'));
+    expect(css).toContain('.guide h1 { color: var(--color-primary) }');
+    expect(css).toContain('grid-template-columns:14.75rem');
+    expect(css).not.toContain('@import');
+  });
+
+  it('lets the user change the dark values for a dark device too', async () => {
+    const css = '@theme (prefers-color-scheme: dark) { --color-primary: #e0b0ff; }';
+    const { read } = await make({ 'docs/a.md': '', 'theme.css': css }, { theme: 'theme.css' });
+    const style = read('assets/press.css');
+    const at = style.indexOf('--color-primary:#e0b0ff');
+    const media = style.lastIndexOf('@media (prefers-color-scheme: dark)', at);
+    expect(media).toBeGreaterThan(-1);
+    // Not for a reader who chose light.
+    expect(style.slice(media, at)).toContain(':not(.light');
+  });
+
+  it.each([
+    ['@import "./more.css";', 'cannot import "./more.css"'],
+    ["@import url('more.css') screen;", 'cannot import "more.css"'],
+    ['@import"./more.css";', 'cannot import "./more.css"'],
+    ['@import/* x */"./more.css";', 'cannot import "./more.css"'],
+    ['@import /* " */ url( ./more.css );', 'cannot import "./more.css"'],
+    ['a { background: url(./a.png) }', 'has the address "./a.png"'],
+    ['@font-face { font-family: X; src: local("X"), url("../a b.woff2") }', 'has the address "../a b.woff2"'],
+    ['@utility Bad { color: red }', 'Invalid @utility "Bad"'],
+  ])('refuses %s in the theme', async (css, message) => {
+    const files = { 'docs/a.md': '', 'look/theme.css': css };
+    await expect(make(files, { theme: 'look/theme.css' })).rejects.toThrow(`look/theme.css ${message}`);
+  });
+
+  it.each([
+    'url(data:image/png;base64,AAAA)',
+    `url("data:image/svg+xml,<svg fill='url(x)'/>")`,
+    'url( https://x.y/a.png )',
+    'url(#a)',
+    "url('/a.png')",
+    'url("//x.y/a.png")',
+  ])('keeps %s in the theme', async (value) => {
+    const css = `/* url(./no.png) */\n.x { background: ${value}; content: "url(./no.png) @import './no.css'" }`;
+    const { read } = await make({ 'docs/a.md': '', 'theme.css': css }, { theme: 'theme.css' });
+    expect(read('assets/press.css')).toContain(value);
+  });
+
+  it('knows the two files that press brings however they are written', async () => {
+    const css = '@import"@brishstack/css";@import/**/\'@brishstack/ui/theme.css\';@import"https://x.y/f.css";';
+    const { read } = await make({ 'docs/a.md': '', 'theme.css': css }, { theme: 'theme.css' });
+    expect(read('assets/press.css').match(/@import[^;]*/g)).toEqual([expect.stringContaining('https://x.y/f.css')]);
+  });
+
+  it('may import from the web, and speak of imports', async () => {
+    const css = '/* @import "x.css" */\n@import url("https://x.y/f.css");';
+    const { read } = await make({ 'docs/a.md': '', 'theme.css': css }, { theme: 'theme.css' });
+    expect(read('assets/press.css')).toMatch(/^@import url\("https:\/\/x\.y\/f\.css"\);/);
+  });
+
+  it('allows a strict Content Security Policy', async () => {
+    const root = folder({ 'docs/index.md': '# A' });
+    const { scriptHash } = await build(root);
+    const page = readFileSync(join(root, 'dist/index.html'), 'utf8');
+    const inline = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, text]) => text!);
+    expect(inline).toHaveLength(1);
+    expect(scriptHash).toBe(`'sha256-${createHash('sha256').update(inline[0]!).digest('base64')}'`);
+  });
+});
+
+describe('parts', () => {
+  it('can be replaced from the settings, also with one of the theme inside', async () => {
+    const root = folder({
+      'docs/index.md': '# A <b>\n\n> [!NOTE]\n> x',
+      'press.config.js': `export default { title: 'Tea', parts: {
+        Header: (view) => 'Only <text> of ' + view.site,
+        Pager: () => null,
+      } };`,
+    });
+    await build(root);
+    const page = readFileSync(join(root, 'dist/index.html'), 'utf8');
+    expect(page).toContain('Only &lt;text&gt; of Tea');
+    expect(page).not.toContain('<header');
+    expect(page).toContain('<nav class="side');
+  });
+
+  /** Builds a site with this `parts`, as written in the settings. */
+  const using = async (own: string) => {
+    const root = folder({ 'docs/index.md': '# A', 'press.config.js': `export default { parts: { ${own} } };` });
+    await build(root);
+    return readFileSync(join(root, 'dist/index.html'), 'utf8');
+  };
+
+  it.each([
+    ["Header: () => { throw new Error('boom'); }", '"parts.Header": boom'],
+    ["Header: () => () => { throw 'boom'; }", '"parts.Header": boom'],
+    ["Layout: (view) => view.parts.Side(view), Side: () => { throw new Error('boom'); }", '"parts.Side": boom'],
+    ["Pager: async () => 'x'", '"parts.Pager" must give something to draw, not a promise. To draw nothing, give null'],
+    ["Header: () => ['x', Promise.resolve('x')]", '"parts.Header" must give something to draw, not a promise'],
+    ["Header: async () => { throw new Error('later'); }", '"parts.Header" must give something to draw, not a promise'],
+    ["Header: () => ({ text: 'x' })", '"parts.Header" must give something to draw, not an object'],
+    ['Header: () => {}', '"parts.Header" must give something to draw, not undefined'],
+  ])('are named when they cannot be drawn: %s', async (own, message) => {
+    await expect(using(own)).rejects.toThrow(`@brishstack/press: press.config.js: ${message}`);
+  });
+
+  it('may give null for nothing, or a function', async () => {
+    const page = await using("Header: () => null, Pager: () => false, Missing: () => () => ['x', undefined]");
+    expect(page).not.toContain('<header');
+  });
+
+  it('may write their classes in any way', async () => {
+    const found = new Set<string>();
+    findClasses(`<p class='a b' id=x><b\nclass=c>x</b><i class = "d&gt;e"></i>`, found);
+    expect([...found]).toEqual(['a', 'b', 'c', 'd>e']);
+  });
+
+  it('draw nothing where they have nothing', () => {
+    const view = { groups: [], nav: [], languages: [], headings: [], html: '', texts: english, kind: 'home' };
+    for (const name of ['Side', 'Pager', 'OnThisPage'] as const)
+      expect(renderToString(() => createComponent(parts[name], view as unknown as View))).toBe('');
+  });
+});

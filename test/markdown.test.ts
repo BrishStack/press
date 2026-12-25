@@ -1,23 +1,31 @@
 import { describe, expect, it } from 'vitest';
 import { createColours } from '../src/markdown/colours.js';
 import { read, render } from '../src/markdown/index.js';
+import { textsFor } from '../src/theme/texts.js';
 
 /** Draws with links left as they are. */
-async function draw(text: string) {
+async function draw(text: string, language = 'en') {
   const problems: string[] = [];
   const colours = await createColours();
   const result = await render(text, {
     colours,
+    texts: textsFor(language),
     link: (href) => ({ href }),
     picture: (href) => ({ href }),
     problem: (line, message) => problems.push(`${line} ${message}`),
   });
   return { ...result, problems, css: colours.css() };
 }
-const html = async (text: string) => (await draw(text)).html;
+const html = async (text: string, language?: string) => (await draw(text, language)).html;
 const ids = (text: string) => read(text).headings.map(({ id }) => id);
 
 describe('what a guide says about itself', () => {
+  it('may be that it is a first page', async () => {
+    expect(read('---\nhome: true\n---\n').home).toBe(true);
+    expect(read('---\nhome: false\n---\n').home).toBe(false);
+    expect((await draw('---\nhome: yes\n---\n')).problems).toEqual(['2 "home" can only be true or false']);
+  });
+
   it('takes the title and the first paragraph, as plain text', () => {
     expect(
       read('# The `Select` &amp; *more*\n\n![x](y.png)\n\nOne **of**\na [list](x.md).\n\n## Two\n\nLater.'),
@@ -28,6 +36,7 @@ describe('what a guide says about itself', () => {
         { level: 1, text: 'The Select & more', id: 'the-select--more' },
         { level: 2, text: 'Two', id: 'two' },
       ],
+      home: false,
     });
   });
 
@@ -37,7 +46,7 @@ describe('what a guide says about itself', () => {
 
   it('has nothing to say about an empty guide', () => {
     for (const text of ['', '\n\n', '\uFEFF', '#'])
-      expect(read(text)).toEqual({ title: undefined, description: '', headings: [] });
+      expect(read(text)).toEqual({ title: undefined, description: '', headings: [], home: false });
   });
 
   it('reads front matter, with Windows line ends too', () => {
@@ -173,20 +182,30 @@ describe('Markdown of GitHub', () => {
   });
 });
 
+describe('the texts of the theme', () => {
+  it('are in the language of the guide', async () => {
+    const page = await html('> [!WARNING]\n> x\n\nA[^1]\n\n| a |\n| - |\n\n[^1]: B', 'bn');
+    expect(page).toContain('<p class="note-title">সতর্কতা</p>');
+    expect(page).toContain('aria-label="পাদটীকা"');
+    expect(page).toContain('aria-label="লেখায় ফিরে যান"');
+    expect(page).toContain('<div class="table" tabindex="0" role="group" aria-label="ছক">\n<table>');
+  });
+});
+
 describe('footnotes', () => {
   it('stand at the end, in the order of their use', async () => {
     expect(await html('A[^b] and[^a], again[^b].\n\n[^a]: First.\n[^b]: Second\n    more.\n\n    Third.\n\nEnd.')).toBe(
       `<p>A<sup><a href="#fn:1" id="fnref:1" role="doc-noteref">1</a></sup> and<sup><a href="#fn:2" id="fnref:2" role="doc-noteref">2</a></sup>, again<sup><a href="#fn:1" id="fnref:1:2" role="doc-noteref">1</a></sup>.</p>
 <p>End.</p>
-<section class="footnotes" role="doc-endnotes">
+<section class="footnotes" role="doc-endnotes" aria-label="Footnotes">
 <ol>
 <li id="fn:1">
 <p>Second
 more.</p>
-<p>Third. <a href="#fnref:1" role="doc-backlink">↩</a> <a href="#fnref:1:2" role="doc-backlink">↩</a></p>
+<p>Third. <a href="#fnref:1" role="doc-backlink" aria-label="Back to the text (1)">↩\uFE0E</a> <a href="#fnref:1:2" role="doc-backlink" aria-label="Back to the text (2)">↩\uFE0E</a></p>
 </li>
 <li id="fn:2">
-<p>First. <a href="#fnref:2" role="doc-backlink">↩</a></p>
+<p>First. <a href="#fnref:2" role="doc-backlink" aria-label="Back to the text">↩\uFE0E</a></p>
 </li>
 </ol>
 </section>
@@ -197,7 +216,9 @@ more.</p>
   it('may hold code, or name each other', async () => {
     const page = await html('A[^1].\n\n[^1]: See[^2].\n[^2]: Back[^1].\n\n    ```js\n    x\n    ```\n');
     expect(page.match(/<li id=/g)).toHaveLength(2);
-    expect(page).toContain('</code></pre>\n<a href="#fnref:2" role="doc-backlink">↩</a>\n</li>');
+    expect(page).toContain(
+      '</code></pre>\n</figure>\n<a href="#fnref:2" role="doc-backlink" aria-label="Back to the text">↩\uFE0E</a>\n</li>',
+    );
   });
 
   it('are found in any capitals', async () => {
@@ -222,7 +243,7 @@ more.</p>
 describe('code', () => {
   it('has colours by class, for light and dark', async () => {
     const { html: page, css } = await draw('```ts\nconst a = 1; // <b>\n```');
-    expect(page).toMatch(/^<pre dir="ltr"><code class="language-ts"><span class="k-\w+-\w+">const <\/span>/);
+    expect(page).toMatch(/><code class="language-ts"><span class="k-\w+-\w+">const <\/span>/);
     expect(page).toContain('&lt;b&gt;');
     expect(page).not.toContain('style=');
     for (const [, name] of page.matchAll(/class="(k-[\w-]+)"/g)) expect(css).toContain(`.${name}{color:light-dark(#`);
@@ -231,25 +252,37 @@ describe('code', () => {
   it('is plain in a language nobody knows', async () => {
     for (const language of ['', 'nope', 'text', 'constructor', '__proto__', '"><b>']) {
       const page = await html(`\`\`\`${language}\na < b\n\`\`\``);
-      expect(page.replace(/ class="[^"<>]*"/, '')).toBe('<pre dir="ltr"><code>a &lt; b</code></pre>\n');
+      expect(page.replace(/<code class="[^"<>]*"/, '<code')).toContain('><code>a &lt; b</code></pre>\n');
     }
-    expect(await html('    a < b\n')).toBe('<pre dir="ltr"><code>a &lt; b</code></pre>\n');
     expect(await html('```TSX\n<A />\n```')).toContain('class="language-tsx"');
-    expect(await html('```js\n```')).toBe('<pre dir="ltr"><code class="language-js"></code></pre>\n');
+    expect(await html('```js\n```')).toContain('><code class="language-js"></code></pre>\n');
+  });
+
+  it('has a line with its file, its language or just "Code", and a box that keys can scroll', async () => {
+    expect(await html('    a < b\n', 'bn')).toBe(`<figure class="code">
+<figcaption class="caption"><span>কোড</span></figcaption>
+<pre dir="ltr" tabindex="0" role="group" aria-label="কোড"><code>a &lt; b</code></pre>
+</figure>
+`);
+    expect(await html('```ts\n```')).toContain('<figcaption class="caption"><span>ts</span></figcaption>');
+    expect(await html('```ts "a&\\"b"\n```')).not.toMatch(/aria-label="[^"]*"[^ >]/);
   });
 
   it('keeps every sign of the code', async () => {
     const code = 'const a = `x\n\n  b`;\n\n\tif (a && b) {}   \n/* one\n two */';
     const page = await html(`\`\`\`ts mark=1-3\n${code}\n\`\`\``);
-    const text = page.replace(/<[^>]*>/g, '').replaceAll('&amp;', '&');
-    expect(text.trimEnd()).toBe(code);
+    const text = page
+      .replace(/<figcaption.*?>.*<\/figcaption>\n/, '')
+      .replace(/<[^>]*>/g, '')
+      .replaceAll('&amp;', '&');
+    expect(text.trim()).toBe(code);
   });
 
   it('shows the name of its file, and marked, added and removed lines', async () => {
     expect(await html('```text src/a&b.txt mark=1 add=2,4 remove=3\none\ntwo\nthree\nfour\nfive\n```')).toBe(
       `<figure class="code">
-<figcaption>src/a&amp;b.txt</figcaption>
-<pre dir="ltr"><code class="language-text"><mark>one</mark>
+<figcaption class="caption"><span>src/a&amp;b.txt</span></figcaption>
+<pre dir="ltr" tabindex="0" role="group" aria-label="src/a&amp;b.txt"><code class="language-text"><mark>one</mark>
 <ins>two</ins>
 <del>three</del>
 <ins>four</ins>
@@ -257,7 +290,9 @@ five</code></pre>
 </figure>
 `,
     );
-    expect(await html('```text "my file.txt"\n```')).toContain('<figcaption>my file.txt</figcaption>');
+    expect(await html('```text "my file.txt"\n```')).toContain(
+      '<figcaption class="caption"><span>my file.txt</span></figcaption>',
+    );
   });
 
   it('puts neighbours with a tab together', async () => {
@@ -265,9 +300,18 @@ five</code></pre>
       '```sh tab=npm\na\n```\n\n```sh tab="pnpm 9"\nb\n```\n\n```sh\nc\n```\n\n```sh tab=Bun\nd\n```',
     );
     expect(page.match(/<div class="tabs">/g)).toHaveLength(2);
-    expect(page).toMatch(
-      /^<div class="tabs">\n<figure class="code" data-tab="npm">\n<figcaption>npm<\/figcaption>[\s\S]*data-tab="pnpm 9"[\s\S]*<\/figure>\n<\/div>\n<pre/,
+    const [first, rest] = page.split('</div>\n<figure class="code">\n<figcaption class="caption"><span>sh');
+    expect(first).toContain(`<div class="tabs">
+<div role="tablist" aria-label="Choose one"><button type="button" role="tab" id="tab:1:1:name" aria-controls="tab:1:1" aria-selected="true" tabindex="0">npm</button><button type="button" role="tab" id="tab:1:2:name" aria-controls="tab:1:2" aria-selected="false" tabindex="-1">pnpm 9</button></div>
+<div class="code" id="tab:1:1" data-shown>
+<div class="caption"><span class="tab-name">npm</span></div>`);
+    expect(first).toContain(
+      '<div class="code" id="tab:1:2">\n<div class="caption"><span class="tab-name">pnpm 9</span>',
     );
+    // No id is given twice.
+    const ids = [...page.matchAll(/ id="([^"]*)"/g)].map(([, id]) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(rest).toContain('id="tab:2:1"');
   });
 
   it('keeps what a live example says', async () => {

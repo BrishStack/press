@@ -16,7 +16,7 @@ pnpm add --save-dev @brishstack/press vite
 bun add --dev @brishstack/press vite
 ```
 
-It needs Node 22 or newer.
+It needs Node 22 or newer. The packages that draw the pages come with it.
 
 ## The first page
 
@@ -45,7 +45,7 @@ The site is now in `dist`. Put that folder on any web server. No setting is need
 | `docs/forms/index.md` or `docs/forms/README.md` | `/forms/` |
 | `docs/forms/select.md` | `/forms/select/` |
 
-Without an `index.md` or a `README.md`, the site has no page at `/`.
+Without an `index.md` or a `README.md`, the page at `/` is made for you: a list of your guides, or of [the sources](settings.md#sources) when there are several. To write it yourself, see [the first page](writing.md#the-first-page).
 
 Hidden files, `node_modules` and links to other places on the disk are left out.
 
@@ -74,5 +74,15 @@ The file `.bspress` in it lists what `press` made. The next build deletes and re
 `press` does not take a folder with files in it that has no such list, or one that holds your guides. A folder with only `.git` in it is fine. Guides inside the output folder are not read.
 
 The folder also gets a `404.html`. Many servers show it by themselves for an address that is not there.
+
+## On the server
+
+Every page can be read without JavaScript. One small script adds the button for light and dark, the copy buttons and the tabs.
+
+If your server sends a Content Security Policy, allow the script of the site and the short one inside each page. The build prints what to write:
+
+```text
+For a Content Security Policy: script-src 'self' 'sha256-…'
+```
 
 Next: [writing guides](writing.md), and [the settings](settings.md).

@@ -1,12 +1,16 @@
 {
  "files": [
   "404.html",
+  "ar/index.html",
   "assets/press.css",
+  "assets/press.js",
   "bn/index.html",
+  "bn/start/water/index.html",
   "cups/index.html",
   "index.html",
   "shop/index.html",
   "start/cups/index.html",
+  "start/everything/index.html",
   "start/index.html",
   "start/water/index.html",
   "tea/leaf.png",

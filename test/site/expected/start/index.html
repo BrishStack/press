@@ -1,21 +1,182 @@
 <!doctype html>
-<html lang="en" dir="ltr">
+<html lang="en" dir="ltr" data-latin>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Start · Tea</title>
 <meta name="description" content="Without a heading, and with &lt;b&gt;HTML&lt;/b&gt; that is shown as text.">
+<script>(()=>{let d=document.documentElement,t;try{t=localStorage.getItem("press-theme")}catch{}t=t=="light"||t=="dark"?t:"device";d.classList.add(t);d.dataset.theme=t;d.dataset.js="";addEventListener("load",()=>{d.dataset.js||delete d.dataset.js})})()</script>
 <link rel="stylesheet" href="/tea-shop/assets/press.css">
+<script type="module" src="/tea-shop/assets/press.js">
+</script>
 </head>
 <body>
-<main>
+<a class="skip btn btn-primary" href="#page:text">Skip to the text</a>
+<header class="border-b border-line print:hidden">
+<div class="mx-auto flex min-h-15 max-w-352 flex-wrap items-center gap-x-6.5 gap-y-2 px-4.5 py-2.5 lg:px-7">
+<a class="nav text-ink text-[1.0625rem] font-bold tracking-tight" href="/tea-shop/">Tea</a>
+<nav class="hidden lg:block" aria-label="Main">
+<ul class="flex flex-wrap gap-x-5.5 text-[.9375rem]">
+<li>
+<a class="nav" href="/tea-shop/start/" aria-current="page">Guide</a>
+</li>
+<li>
+<a class="nav" href="/tea-shop/tea/leaf/">Leaves</a>
+</li>
+</ul>
+</nav>
+<div class="ms-auto flex items-center gap-2.5">
+<details class="menu relative">
+<summary class="btn btn-outline min-h-(--ui-control) border-edge bg-surface px-3">
+<span class="sr-only">Language: English</span>
+<span class="uppercase">en</span>
+<span class="contents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.125rem" height="1.125rem" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+<path d="M5.5 8.75l6.5 6.5 6.5-6.5" stroke-linejoin="miter">
+</path>
+</svg>
+</span>
+</summary>
+<ul class="absolute end-0 top-full z-20 mt-1.5 min-w-44 rounded-panel rounded-se-corner border border-line bg-surface p-1.5 shadow-lg">
+<li>
+<a class="row" href="/tea-shop/start/" hreflang="en" lang="en" aria-current="true">English</a>
+</li>
+<li>
+<a class="row" href="/tea-shop/bn/" hreflang="bn" lang="bn">বাংলা</a>
+</li>
+<li>
+<a class="row" href="/tea-shop/ar/" hreflang="ar" lang="ar">العربية</a>
+</li>
+</ul>
+</details>
+<button type="button" class="btn btn-outline min-h-(--ui-control) border-edge bg-surface needs-script size-(--ui-control) px-0" data-theme-button>
+<span class="theme-light">
+<span class="contents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.125rem" height="1.125rem" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+<circle cx="12" cy="12" r="3.3">
+</circle>
+<path d="M18.85 12L20.12 12M16.84 16.84L17.74 17.74M12 18.85L12 20.12M7.16 16.84L6.26 17.74M5.15 12L3.88 12M7.16 7.16L6.26 6.26M12 5.15L12 3.88M16.84 7.16L17.74 6.26">
+</path>
+</svg>
+</span>
+<span class="sr-only">Theme: light</span>
+</span>
+<span class="theme-dark">
+<span class="contents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.125rem" height="1.125rem" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+<path d="M19.8 14.25A8.12 8.12 0 1 1 9.75 4.2a7.4 7.4 0 0 0 10.05 10.05Z">
+</path>
+</svg>
+</span>
+<span class="sr-only">Theme: dark</span>
+</span>
+<span class="theme-device">
+<span class="contents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.125rem" height="1.125rem" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+<path d="M12 3.88a8.12 8.12 0 1 0 0 16.24h8.12v-8.12a8.12 8.12 0 0 0-8.12-8.12Z" stroke-linejoin="miter">
+</path>
+<path d="M12 3.88a8.12 8.12 0 0 1 8.12 8.12v8.12H12Z" fill="currentColor" stroke-linejoin="miter">
+</path>
+</svg>
+</span>
+<span class="sr-only">Theme: as the device</span>
+</span>
+</button>
+</div>
+</div>
+</header>
+<div class="mx-auto max-w-352 lg:grid lg:min-h-[calc(100dvh-3.8125rem)] lg:grid-cols-[14.75rem_minmax(0,1fr)] lg:gap-x-11 lg:pe-7 xl:grid-cols-[14.75rem_minmax(0,1fr)_13rem]">
+<nav class="side border-b border-line print:hidden lg:border-e lg:border-b-0 " aria-label="Pages">
+<details class="menu lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto">
+<summary class="flex min-h-11 items-center justify-between gap-3 px-4.5 py-2 text-[.9375rem] text-quiet">
+<span>
+<span class="sr-only">Menu: </span>Start</span>
+<span class="contents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.125rem" height="1.125rem" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+<path d="M5.5 8.75l6.5 6.5 6.5-6.5" stroke-linejoin="miter">
+</path>
+</svg>
+</span>
+</summary>
+<div class="flex flex-col gap-5.5 px-4.5 pb-6 text-[.9375rem] lg:py-6.5 lg:ps-7">
+<ul class="border-b border-line pb-3 lg:hidden [&amp;_a]:block [&amp;_a]:px-3 [&amp;_a]:py-1">
+<li>
+<a class="nav" href="/tea-shop/start/" aria-current="page">Guide</a>
+</li>
+<li>
+<a class="nav" href="/tea-shop/tea/leaf/">Leaves</a>
+</li>
+</ul>
+<div>
+<p class="mb-1.5 px-3 font-semibold">First steps</p>
+<ul>
+<li>
+<a class="row" href="/tea-shop/start/water/">Hot water</a>
+</li>
+<li>
+<a class="row" href="/tea-shop/start/cups/">Cups</a>
+</li>
+<li>
+<a class="row" href="/tea-shop/start/everything/">Everything in one page</a>
+</li>
+</ul>
+</div>
+<div>
+<ul>
+<li>
+<a class="row" href="/tea-shop/">Make good tea every time</a>
+</li>
+<li>
+<a class="row" href="/tea-shop/start/" aria-current="page">Start</a>
+</li>
+</ul>
+</div>
+</div>
+</details>
+</nav>
+<main id="page:text" tabindex="-1" class="min-w-0 px-4.5 pt-5.5 pb-8 outline-none lg:px-0 lg:pt-8 lg:pb-12">
+<div class="guide">
 <h1>Start</h1>
 <p>Without a heading, and with &lt;b&gt;HTML&lt;/b&gt; that is shown as text.</p>
 <ol>
-<li><a href="/tea-shop/start/water/">Water</a></li>
-<li><a href="/tea-shop/start/cups/">Cups</a></li>
-<li><a href="/tea-shop/">Back</a></li>
+<li>
+<a href="/tea-shop/start/water/">Water</a>
+</li>
+<li>
+<a href="/tea-shop/start/cups/">Cups</a>
+</li>
+<li>
+<a href="/tea-shop/">Back</a>
+</li>
 </ol>
+</div>
+<nav class="mt-9 flex gap-6 border-t border-line pt-4 print:hidden" aria-label="Before and next">
+<a class="neighbour " rel="prev" href="/tea-shop/">
+<span class="block text-sm text-quiet">Before</span>
+<span class="font-semibold">Make good tea every time</span>
+</a>
+</nav>
 </main>
+<aside class="text-sm lg:col-start-2 xl:col-start-3 print:hidden">
+<div class="px-4.5 pb-10 lg:px-0 xl:sticky xl:top-0 xl:max-h-dvh xl:overflow-y-auto xl:py-8.5 xl:pe-1">
+<a class="nav inline-block py-1" href="https://github.com/me/tea-shop/edit/main/guide/start/README.md">Edit this page</a>
+</div>
+</aside>
+</div>
+<p class="sr-only" role="status" data-said>
+</p>
+<template data-copy data-copied="Copied" data-not-copied="It could not be copied. It is selected now.">
+<button type="button" class="copy">
+<span class="contents">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.125rem" height="1.125rem" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true">
+<path d="M10.88 8.88h6.74a2 2 0 0 1 2 2v8.74h-8.74a2 2 0 0 1-2-2v-6.74a2 2 0 0 1 2-2Z" stroke-linejoin="miter">
+</path>
+<path d="M14.62 4.38H6.38a2 2 0 0 0-2 2v8.24">
+</path>
+</svg>
+</span>
+<span>Copy</span>
+</button>
+</template>
 </body>
 </html>

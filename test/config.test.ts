@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readConfig } from '../src/config/index.js';
 import { defineConfig } from '../src/index.js';
+import { parts } from '../src/theme/index.js';
+import { english } from '../src/theme/texts.js';
 import { folder, settings } from './folder.js';
 
 const read = (config: unknown, files: Record<string, string> = { 'docs/a.md': '# A' }) =>
@@ -22,8 +24,11 @@ describe('settings', () => {
       base: '/',
       sources: [{ from: join(root, 'docs'), at: '/', edit: undefined }],
       side: {},
-      languages: [{ code: 'en', from: undefined }],
+      languages: [{ code: 'en', name: 'English', from: undefined, texts: english }],
       moved: {},
+      nav: [],
+      theme: undefined,
+      parts,
     });
   });
 
@@ -101,6 +106,18 @@ describe('settings', () => {
       '"languages.ar.from" is the folder of "bn"',
     ],
     [{ moved: { '/': '/a' } }, '"moved./" is the first page'],
+    [{ nav: [{ text: 'A' }] }, '"nav[0].to" is missing'],
+    [{ nav: [{ text: 'A', to: 'javascript:alert' }] }, '"nav[0].to" must be an address of this site'],
+    [{ nav: [{ text: { xx_: 'A' }, to: '/' }] }, '"nav[0].text.xx_" is not the code of a language'],
+    [{ nav: [{ text: {}, to: '/' }] }, '"nav[0].text" must have a text'],
+    [{ nav: [{ text: 5, to: '/' }] }, '"nav[0].text" must be a text, or one for each language'],
+    [{ nav: [{ text: null, to: '/' }] }, '"nav[0].text" must be an object'],
+    [{ theme: 5 }, '"theme" must be a text'],
+    [{ theme: 'nope.css' }, '"theme": there is no file "nope.css"'],
+    [{ theme: 'docs' }, '"theme": there is no file "docs"'],
+    [{ parts: { Header: 'x' } }, '"parts.Header" must be a function'],
+    [{ parts: { Heder: 'x' } }, 'there is no setting "parts.Heder". There are: Layout, Header'],
+    [{ languages: { en: { name: 'x', texts: { nxt: 'x' } } } }, 'there is no setting "languages.en.texts.nxt"'],
     [null, 'press.config.js'],
     [[], 'press.config.js could not be read: config must export or return an object'],
   ])('refuses %j', async (config, message) => {

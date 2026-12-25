@@ -15,6 +15,25 @@ description: How hot the water must be.
 
 Each stands on one line. Other names in there are left alone. A guide without a heading is named after its file.
 
+## The first page
+
+```md docs/index.md
+---
+home: true
+---
+
+# Make good tea every time
+
+Small guides that fit together. Pick the job.
+
+[Start with water](start/water.md)
+
+- [Heat the water](start/water.md) `water`
+- [Choose a cup](start/cups.md) `cups`
+```
+
+`home: true` draws a guide as the first page of a site: a large title, no side list, a button for a link that stands alone, and a row for each line of a list. It works for any guide.
+
 ## Links
 
 Link to the file, as you would on GitHub:
@@ -74,13 +93,15 @@ Footnotes stand at the end of the page, in the order of their use. Capitals in t
 
 ## Code
 
-The first word after the three signs is the language. It gives the code its colours, for light and dark. An unknown language is shown plain.
+The first word after the three signs is the language. It gives the code its colours, for light and dark, and its name stands above the code. An unknown language is shown plain.
+
+Every block has a button that copies it, without the lines marked as removed.
 
 More words may follow. GitHub does not show them.
 
 | Word | Does |
 | --- | --- |
-| `src/tea.ts` | shows the name of the file |
+| `src/tea.ts` | shows the name of the file in place of the language |
 | `mark=2,4-5` | marks lines |
 | `add=3` | shows lines as added |
 | `remove=4` | shows lines as removed |
@@ -122,7 +143,7 @@ pnpm add tea
 ```
 ````
 
-For now they are shown one below the other, each with its name.
+The page shows one at a time. The arrow keys move between the names. Without JavaScript, and on paper, all are shown, each with its name.
 
 ## HTML
 

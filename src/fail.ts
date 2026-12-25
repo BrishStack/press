@@ -6,6 +6,9 @@ export interface Problem {
   message: string;
 }
 
+/** What every message starts with. */
+export const OURS = '@brishstack/press: ';
+
 export function fail(message: string, cause?: unknown): never {
-  throw new Error(`@brishstack/press: ${message}`, { cause });
+  throw new Error(OURS + message, { cause });
 }

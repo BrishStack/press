@@ -4,10 +4,18 @@ export default {
   title: 'Tea',
   base: '/tea-shop',
   sources: [
-    { from: 'guide', at: '/' },
+    { from: 'guide', at: '/', edit: 'https://github.com/me/tea-shop/edit/main/guide/:path' },
     { from: 'tea/docs', at: '/tea', edit: 'https://github.com/me/tea/edit/main/docs/:path' },
   ],
-  side: { '/start': [{ text: 'First', pages: ['water', 'cups'] }] },
-  languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } },
+  nav: [
+    { text: { en: 'Guide', bn: 'গাইড', ar: 'الدليل' }, to: '/start' },
+    { text: { en: 'Leaves', bn: 'পাতা', ar: 'الأوراق' }, to: '/tea/leaf' },
+  ],
+  side: { '/start': [{ text: { en: 'First steps', bn: 'শুরু করুন' }, pages: ['water', 'cups', 'everything'] }] },
+  languages: {
+    en: { name: 'English' },
+    bn: { name: 'বাংলা', from: 'bn' },
+    ar: { name: 'العربية', from: 'ar', texts: { onThisPage: 'في هذه الصفحة' } },
+  },
   moved: { '/cups': '/start/cups#small-cups', '/shop': 'https://shop.example/' },
 } satisfies Config;

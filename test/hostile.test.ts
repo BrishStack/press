@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { createColours } from '../src/markdown/colours.js';
 import { render } from '../src/markdown/index.js';
+import { english } from '../src/theme/texts.js';
 import { build } from '../src/build/index.js';
 import { folder } from './folder.js';
 
 const TAGS =
-  'h1 h2 h3 h4 h5 h6 p a em strong s code pre span ul ol li label input table thead tbody tr th td blockquote div hr br img sup section figure figcaption mark ins del';
-const ATTRIBUTES = 'id href class title src alt role dir type disabled checked start data-tab width height';
+  'h1 h2 h3 h4 h5 h6 p a em strong s code pre span ul ol li label input table thead tbody tr th td blockquote div hr br img sup section figure figcaption mark ins del button';
+const ATTRIBUTES =
+  'id href class title src alt role dir type disabled checked start width height tabindex aria-label aria-controls aria-selected data-shown';
 const TAG = new RegExp(
   `<(?:/(?:${TAGS.replaceAll(' ', '|')})|(?:${TAGS.replaceAll(' ', '|')})(?: (?:${ATTRIBUTES.replaceAll(' ', '|')})(?:="[^"<>]*")?)*)>`,
   'g',
@@ -18,6 +20,7 @@ function safe(html: string, from: string) {
 async function draw(text: string) {
   const { html } = await render(text, {
     colours: await createColours(),
+    texts: english,
     link: (href) => ({ href }),
     picture: (href) => ({ href }),
     problem: () => {},

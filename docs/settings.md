@@ -24,6 +24,9 @@ export default defineConfig({
 | `side` | [the order of the pages](#side) | by name |
 | `languages` | [the languages](#languages) | English |
 | `moved` | [old addresses](#moved) | none |
+| `nav` | [the links at the top](#nav) | none |
+| `theme` | [colours, corners and fonts](#theme) | black and white |
+| `parts` | [parts of the page of your own](#parts) | those of the theme |
 
 ## `sources`
 
@@ -31,11 +34,13 @@ export default defineConfig({
 | --- | --- |
 | `from` | the folder, as seen from the settings file |
 | `at` | the address its guides get |
-| `edit` | where a guide is edited, with `:path` for the file |
+| `edit` | where a guide is edited, with `:path` for the file. Every guide then has a link to it, but for those with `home: true` |
 
 With `edit`, a link from a guide to another file of its repository, such as `../README.md`, leads to that file on GitHub. The address needs `/edit/`, the branch, and `:path` at its end.
 
 Two guides cannot have the same address. The build stops and names both.
+
+The list at the side shows the guides of one source. Lead from one source to another with [`nav`](#nav).
 
 ## `side`
 
@@ -52,7 +57,7 @@ export default defineConfig({
 });
 ```
 
-The key is an address, and `pages` are the names of guides below it, without `.md`. `index` is the page of the folder itself. The names of the groups, and those of the languages below, show once the pages have their look. Guides you do not name come after the others, by name, and numbers count as numbers: `2-cups` comes before `10-water`.
+The key is an address, and `pages` are the names of guides below it, without `.md`. `index` is the page of the folder itself. Guides you do not name come after the others, by name, and numbers count as numbers: `2-cups` comes before `10-water`. A folder of them is a group too, named after its `index.md`, or after the folder.
 
 ## `languages`
 
@@ -74,7 +79,22 @@ The first language is that of the guides themselves. Each other one has a folder
 | `docs/forms/select.md` | `/forms/select/` |
 | `docs/bn/forms/select.md` | `/bn/forms/select/` |
 
-With several sources, the language still comes first: `/bn/cups/small/`. Pages in Arabic, Hebrew and the like run from right to left.
+With several sources, the language still comes first: `/bn/cups/small/`. Pages in Arabic, Hebrew and the like run from right to left. With pages in more than one language, each page has a list at the top that leads to the same page in the others, or to their first page.
+
+The words around the guides, such as "Next", come in English and Bangla. Change them, or add those of another language, with `texts`. What you leave out stays English:
+
+```ts
+import { defineConfig } from '@brishstack/press';
+
+export default defineConfig({
+  languages: {
+    en: { name: 'English', texts: { onThisPage: 'In this guide' } },
+    de: { name: 'Deutsch', from: 'de', texts: { next: 'Weiter', before: 'Zurück' } },
+  },
+});
+```
+
+Your editor lists the names. The `text` of a group or a link can be given for each language too: `{ en: 'Forms', bn: 'ফর্ম' }`.
 
 ## `moved`
 
@@ -90,3 +110,64 @@ export default defineConfig({
 ```
 
 The old address gets a small page that leads to the new one. An address of this site must be there, with its `#section`.
+
+## `nav`
+
+```ts
+import { defineConfig } from '@brishstack/press';
+
+export default defineConfig({
+  nav: [
+    { text: 'Guide', to: '/start' },
+    { text: 'GitHub', to: 'https://github.com/me/tea' },
+  ],
+});
+```
+
+The links at the top of every page. An address of this site must be there. A page in another language leads to that page in its own language, when there is one, and to the `#section` when that page has it too.
+
+## `theme`
+
+```ts
+import { defineConfig } from '@brishstack/press';
+
+export default defineConfig({ theme: './theme.css' });
+```
+
+```css theme.css
+@theme {
+  --color-primary: #7c2d92;
+  --radius-control: 6px;
+}
+@theme dark {
+  --color-primary: #d9a3e8;
+  --color-on-primary: #000;
+}
+@theme (prefers-color-scheme: dark) {
+  --color-primary: #d9a3e8;
+  --color-on-primary: #000;
+}
+```
+
+The first block is for light and for all that is the same in both. The second is for readers who choose dark, the third for those whose device is dark. The names are those of `@brishstack/ui`, and a theme made with its `createTheme()` works as it is. It can hold rules of your own too. It cannot import other files, except from `https:`. No file next to it is copied to the site: write a picture or a font in `url()` with a full address, such as `https://…`.
+
+## `parts`
+
+The page is made of `Layout`, `Header`, `Side`, `OnThisPage`, `Pager`, `Home` and `Missing`. Put your own function in place of any of them. This one adds a line above the header:
+
+```ts press.config.ts
+import { defineConfig } from '@brishstack/press';
+import { Header } from '@brishstack/press/theme';
+import { html } from '@brishstack/web/html';
+
+export default defineConfig({
+  parts: {
+    Header: (view) => html`
+      <p class="bg-soft p-2 text-center">Tea 2 is here.</p>
+      ${Header(view)}
+    `,
+  },
+});
+```
+
+A part gets everything about the page, such as `view.title`, `view.language` and `view.texts`. It runs for each page while the site is built, never in the browser, so a click handler in it does nothing. Give `null` to draw nothing. Classes of `@brishstack/css` work in it.

@@ -1,6 +1,10 @@
 name: CI
 # GitHub's own machines run every job. While this repository is private, they count against the
 # organisation's free Actions minutes; once it is public they are free.
+#
+# BrishStack's own packages are not on npm yet, so each job checks them out beside this repository and
+# builds them (the `file:` dependencies in package.json point at ../js, ../css, ../icons, ../primitives
+# and ../ui). Delete that step of every job when they are published.
 
 on:
   pull_request:
@@ -28,6 +32,12 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: npm
+      - name: Check out and build the BrishStack packages beside this repository
+        run: |
+          for repo in js css icons primitives ui; do
+            git clone --depth 1 --branch main "https://github.com/BrishStack/$repo.git" "../$repo"
+            (cd "../$repo" && npm ci && npm run build)
+          done
       - run: npm ci
       - name: Install TypeScript ${{ matrix.typescript }}
         run: |
@@ -55,11 +65,42 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm install --global npm@latest
+      - name: Check out and build the BrishStack packages beside this repository
+        run: |
+          for repo in js css icons primitives ui; do
+            git clone --depth 1 --branch main "https://github.com/BrishStack/$repo.git" "../$repo"
+            (cd "../$repo" && npm ci && npm run build)
+          done
       - run: npm ci
       - run: npm test
       - run: npm run build
       - run: npm run check:packed
       - run: npm pack --dry-run
+
+  browser:
+    # One runner per browser: the sample site as a reader sees it, in Chromium, Firefox and WebKit.
+    name: Browser (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check out and build the BrishStack packages beside this repository
+        run: |
+          for repo in js css icons primitives ui; do
+            git clone --depth 1 --branch main "https://github.com/BrishStack/$repo.git" "../$repo"
+            (cd "../$repo" && npm ci && npm run build)
+          done
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npx vitest run --project "browser (${{ matrix.browser }})"
 
   check:
     name: Lint and format (Biome)
@@ -71,6 +112,12 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check out and build the BrishStack packages beside this repository
+        run: |
+          for repo in js css icons primitives ui; do
+            git clone --depth 1 --branch main "https://github.com/BrishStack/$repo.git" "../$repo"
+            (cd "../$repo" && npm ci && npm run build)
+          done
       - run: npm ci
       - run: npm run check
 
@@ -84,8 +131,34 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      - name: Check out and build the BrishStack packages beside this repository
+        run: |
+          for repo in js css icons primitives ui; do
+            git clone --depth 1 --branch main "https://github.com/BrishStack/$repo.git" "../$repo"
+            (cd "../$repo" && npm ci && npm run build)
+          done
       - run: npm ci
       - run: npm run coverage
+
+  size:
+    name: Size budgets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check out and build the BrishStack packages beside this repository
+        run: |
+          for repo in js css icons primitives ui; do
+            git clone --depth 1 --branch main "https://github.com/BrishStack/$repo.git" "../$repo"
+            (cd "../$repo" && npm ci && npm run build)
+          done
+      - run: npm ci
+      - run: npm run build
+      - run: npm run size
 
   dco:
     name: DCO sign-off

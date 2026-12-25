@@ -1,16 +1,14 @@
-# Tea
+---
+home: true
+---
 
-How to make *good* tea, in [three steps](./start/README.md).
+# Make good tea every time
 
-> [!TIP]
-> Warm the cup first. See [cups](start/cups.md#small-cups).
+Small guides that fit together. Pick the job.
 
-| Tea | Minutes | Water |
-| :-- | --: | :-: |
-| Green | 2 | 80 °C |
-| Black | 4 | 100 °C |
+[Start with water](start/water.md)
 
-- [x] Water
-- [ ] Leaves[^leaf]
-
-[^leaf]: From [our tea](../tea/docs/leaf.md).
+- [Heat the water](start/water.md) `water`
+- [Choose a cup](start/cups.md) `cups`
+- [Know the leaves](../tea/docs/leaf.md) `tea`
+- [See all a guide can have](start/everything.md)

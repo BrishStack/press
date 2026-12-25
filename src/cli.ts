@@ -31,9 +31,10 @@ export async function runCli(args: string[], { cwd, print, error }: Context): Pr
     if (rest.length) throw new Error(`"${rest[0]}" is one word too many.\n\n${usage}`);
     if (!values.out) throw new Error('--out needs the name of a folder');
     const start = performance.now();
-    const { pages } = await build(cwd, values.out);
+    const { pages, scriptHash } = await build(cwd, values.out);
     const seconds = ((performance.now() - start) / 1000).toFixed(1);
     print(`Built ${pages} ${pages === 1 ? 'page' : 'pages'} in ${values.out} (${seconds} s)`);
+    print(`For a Content Security Policy: script-src 'self' ${scriptHash}`);
     return 0;
   } catch (reason) {
     error((reason as Error).message);

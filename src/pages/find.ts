@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { decode, realPath, toAddress } from '../address.js';
+import type { SideGroup } from '../config/define.js';
 import type { Settings, SiteSource } from '../config/index.js';
 import type { Problem } from '../fail.js';
 import { type Heading, read } from '../markdown/index.js';
@@ -19,6 +20,14 @@ export interface Page {
   /** What stands in the file. */
   text: string;
   source: SiteSource;
+  /** The address without the language: the same page in another one has the same. */
+  own: string;
+  /** Whether it is drawn as the first page of a site. */
+  home: boolean;
+  /** The group that the settings put it in. */
+  group: SideGroup | undefined;
+  /** The folder it is in, just below its source. */
+  folder: string | undefined;
 }
 
 /** The page of its folder. */
@@ -49,7 +58,7 @@ export function place({ languages }: Settings, source: SiteSource, file: string)
 }
 
 /** `first-steps` → `First steps` */
-function fromName(name: string): string {
+export function fromName(name: string): string {
   const words = name.replace(/[-_]+/g, ' ').trim();
   return words && words[0]!.toUpperCase() + words.slice(1);
 }
@@ -67,12 +76,13 @@ function byName(a: string[], b: string[]): number {
 
 /** The addresses that the settings put in order, with their place in it. */
 function sideOrder({ side }: Settings) {
-  const order = new Map<string, { rank: number; key: string; name: string }>();
+  const order = new Map<string, { rank: number; key: string; name: string; group: SideGroup }>();
   for (const [key, groups] of Object.entries(side))
-    for (const name of groups.flatMap(({ pages }) => pages)) {
-      const path = toAddress(`${decode(key)}/${name.replace(/(^|\/)index$/, '$1')}`);
-      if (!order.has(path)) order.set(path, { rank: order.size, key, name });
-    }
+    for (const group of groups)
+      for (const name of group.pages) {
+        const path = toAddress(`${decode(key)}/${name.replace(/(^|\/)index$/, '$1')}`);
+        if (!order.has(path)) order.set(path, { rank: order.size, key, name, group });
+      }
   return order;
 }
 
@@ -95,6 +105,7 @@ export function findPages(settings: Settings, out?: string): { pages: Page[]; pr
       const text = readFileSync(file, 'utf8');
       const about = read(text);
       const last = decode(own.split('/').at(-2)!);
+      const parts = name.split('/').filter(Boolean);
       const page: Page = {
         path,
         file,
@@ -104,8 +115,11 @@ export function findPages(settings: Settings, out?: string): { pages: Page[]; pr
         language,
         text,
         source,
+        own,
+        home: about.home,
+        group: side.get(own)?.group,
+        folder: parts.length > 1 || isIndex(file) ? parts[0] : undefined,
       };
-      const parts = name.split('/').filter(Boolean);
       return { page, order: [languages.findIndex(({ code }) => code === language), sourceAt, rank] as const, parts };
     }),
   );

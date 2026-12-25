@@ -1,70 +1,65 @@
-import markdownIt from 'markdown-it';
-import type { Settings } from '../config/index.js';
-import type { Page } from '../pages/find.js';
+import { createHash } from 'node:crypto';
+import { createComponent } from '@brishstack/js';
+import { escapeHtml, renderToString } from '@brishstack/web/server';
+import { START } from '../browser/start.js';
+import type { Texts } from '../theme/texts.js';
+import type { View } from '../theme/view.js';
 
-const { escapeHtml } = markdownIt().utils;
 const RIGHT_TO_LEFT = ['Arab', 'Hebr', 'Thaa', 'Syrc', 'Nkoo', 'Adlm', 'Rohg', 'Mand', 'Samr'];
+const quoted = (text: string) => escapeHtml(text, true);
 
-/** The one stylesheet, from the base of the site. */
+/** The one stylesheet and the one script, from the base of the site. */
 export const STYLE = 'assets/press.css';
-/** What the HTML of a guide needs to be read; `colours` are the rules for code. */
-export const drawStyle = (colours: string) =>
-  `:root{color-scheme:light dark}\n.align-left{text-align:left}\n.align-center{text-align:center}\n.align-right{text-align:right}\n${colours}\n`;
+export const SCRIPT = 'assets/press.js';
 
-interface Parts {
-  language: string;
-  title: string;
-  head: string[];
-  main: string;
-}
+/** What a Content Security Policy needs to allow the script that stands in the page. */
+export const START_HASH = `'sha256-${createHash('sha256').update(START).digest('base64')}'`;
 
-function draw({ language, title, head, main }: Parts): string {
-  const direction = RIGHT_TO_LEFT.includes(new Intl.Locale(language).maximize().script ?? '') ? 'rtl' : 'ltr';
+function draw(language: string, title: string, head: string[], body: string): string {
+  const script = new Intl.Locale(language).maximize().script ?? '';
+  const direction = RIGHT_TO_LEFT.includes(script) ? 'rtl' : 'ltr';
   return `<!doctype html>
-<html lang="${escapeHtml(language)}" dir="${direction}">
+<html lang="${quoted(language)}" dir="${direction}"${script === 'Latn' ? ' data-latin' : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 ${head.map((line) => `${line}\n`).join('')}</head>
 <body>
-<main>
-${main}</main>
+${body}
 </body>
 </html>
 `;
 }
 
-const style = ({ base }: Settings) => `<link rel="stylesheet" href="${escapeHtml(base + STYLE)}">`;
+/** The marks by which a browser could take the page over, which it never does here. In a text there is no bare `<`. */
+const MARKS = /(<[a-z][\w-]*) data-hk="\d+"| data-ht(?=>)|<!--.*?-->/g;
 
-/** The page of a guide. `html` is what `render` made of it. */
-export function drawPage(settings: Settings, page: Page, html: string): string {
-  const { title, description, language, headings } = page;
-  return draw({
+/** The markup of a page inside its body. */
+export const drawBody = (view: View): string =>
+  renderToString(() => createComponent(view.parts.Layout, view)).replace(MARKS, '$1');
+
+/** A whole page around its body. */
+export function drawPage({ site, title, description, language }: View, base: string, body: string): string {
+  return draw(
     language,
-    title: settings.title && settings.title !== title ? `${title} · ${settings.title}` : title,
-    head: [...(description ? [`<meta name="description" content="${escapeHtml(description)}">`] : []), style(settings)],
-    main: (headings.some(({ level }) => level === 1) ? '' : `<h1>${escapeHtml(title)}</h1>\n`) + html,
-  });
-}
-
-/** What a server shows for an address that is not there. */
-export function drawMissing(settings: Settings, hasHome: boolean): string {
-  const home = hasHome ? `<p><a href="${escapeHtml(settings.base)}">To the first page</a></p>\n` : '';
-  return draw({
-    language: 'en',
-    title: settings.title ? `Page not found · ${settings.title}` : 'Page not found',
-    head: [style(settings)],
-    main: `<h1>Page not found</h1>\n<p>There is no page at this address.</p>\n${home}`,
-  });
+    site && site !== title ? `${title} · ${site}` : title,
+    [
+      ...(description ? [`<meta name="description" content="${quoted(description)}">`] : []),
+      `<script>${START}</script>`,
+      `<link rel="stylesheet" href="${quoted(base + STYLE)}">`,
+      `<script type="module" src="${quoted(base + SCRIPT)}"></script>`,
+    ],
+    body,
+  );
 }
 
 /** Leads from an old address to the new one, also without a script. */
-export function drawMoved(href: string, title: string, language: string): string {
-  return draw({
+export function drawMoved(href: string, title: string, language: string, texts: Texts): string {
+  return draw(
     language,
     title,
-    head: [`<meta http-equiv="refresh" content="0; url=${escapeHtml(href)}">`],
-    main: `<p><a href="${escapeHtml(href)}">${escapeHtml(title)}</a></p>\n`,
-  });
+    ['<meta name="color-scheme" content="light dark">', `<meta http-equiv="refresh" content="0; url=${quoted(href)}">`],
+    `<main>\n<h1>${escapeHtml(texts.moved)}</h1>\n<p><a href="${quoted(href)}">${escapeHtml(title)}</a></p>\n</main>`,
+  );
 }

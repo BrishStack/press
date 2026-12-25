@@ -31,6 +31,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./theme": {
+      "types": "./dist/theme/index.d.ts",
+      "default": "./dist/theme/index.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -38,10 +42,13 @@
     "src"
   ],
   "scripts": {
-    "test": "vitest run",
-    "coverage": "vitest run --coverage",
+    "test": "vitest run --project node",
+    "test:browser": "vitest run --project \"browser*\"",
+    "coverage": "vitest run --coverage --project node",
     "typecheck": "\"${TSC:-tsc}\" --noEmit",
-    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && \"${TSC:-tsc}\" -p tsconfig.build.json",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && \"${TSC:-tsc}\" -p tsconfig.build.json && node scripts/compile.mjs",
+    "size": "node scripts/size.mjs",
+    "sample": "node scripts/sample.mjs",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome check --error-on-warnings .",
@@ -54,6 +61,13 @@
     "shiki": "^4.8.2"
   },
   "peerDependencies": {
+    "@brishstack/css": ">=0.0.0 <1.0.0",
+    "@brishstack/icons": ">=0.0.0 <1.0.0",
+    "@brishstack/js": ">=0.0.0 <1.0.0",
+    "@brishstack/primitives": ">=0.0.0 <1.0.0",
+    "@brishstack/signals": ">=0.0.0 <1.0.0",
+    "@brishstack/ui": ">=0.0.0 <1.0.0",
+    "@brishstack/web": ">=0.0.0 <1.0.0",
     "typescript": ">=5",
     "vite": ">=8"
   },
@@ -68,10 +82,20 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",
+    "@brishstack/compiler": "file:../js/packages/compiler",
+    "@brishstack/css": "file:../css",
+    "@brishstack/icons": "file:../icons",
+    "@brishstack/js": "file:../js/packages/core",
+    "@brishstack/primitives": "file:../primitives",
+    "@brishstack/signals": "file:../js/packages/signals",
     "@brishstack/tsconfig": "^0.1.1",
+    "@brishstack/ui": "file:../ui",
+    "@brishstack/web": "file:../js/packages/web",
     "@changesets/cli": "^3.1.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "5.1.2",
+    "axe-core": "4.14.1",
+    "playwright": "1.66.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.3",
     "vitest": "5.1.2"
