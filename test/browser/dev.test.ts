@@ -1,0 +1,109 @@
+// `bspress dev` in a real browser: what someone sees who saves a guide.
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import axe from 'axe-core';
+import { type Browser, chromium, firefox, type Page, webkit } from 'playwright';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, inject, it } from 'vitest';
+import { dev, type Served } from '../../src/dev/index.js';
+import { folder, settings } from '../folder.js';
+
+let browser: Browser;
+beforeAll(async () => {
+  browser = await { chromium, firefox, webkit }[inject('browser')].launch();
+});
+afterAll(() => browser?.close());
+
+const long = (text: string) =>
+  `# A\n\n${Array.from({ length: 80 }, (_, at) => `Line ${at}.\n`).join('\n')}\n## Here\n\n${text}\n\n${'Below.\n\n'.repeat(40)}`;
+let root: string;
+let server: Served;
+let page: Page;
+beforeEach(async () => {
+  root = folder({
+    'docs/index.md': '# First\n\n[a](a.md#here)',
+    'docs/a.md': long('Old text.'),
+    'press.config.js': settings({ base: '/tea' }),
+  });
+  server = await dev(root, { port: 0, host: 'localhost', print: () => {}, error: () => {} });
+  page = await browser.newPage({ viewport: { width: 1000, height: 600 } });
+});
+afterEach(async () => {
+  await page.close();
+  await server.close();
+});
+const write = (name: string, text: string) => writeFileSync(join(root, name), text);
+const open = (path: string) => page.goto(new URL(path, server.urls[0]).href);
+const place = () => page.evaluate(() => Math.round(scrollY));
+const heading = (text: string) => page.locator('h1', { hasText: text }).waitFor();
+
+it('shows a changed guide at the same scroll place', async () => {
+  await open('a/');
+  await page.evaluate(() => scrollTo(0, 1700));
+  write('docs/a.md', long('New text.'));
+  await page.getByText('New text.').waitFor();
+  await expect.poll(place).toBe(1700);
+  // From a link to a section too, also after the reader went on from there.
+  await open('');
+  await open('a/#here');
+  await page.evaluate(() => scrollTo(0, 900));
+  write('docs/a.md', long('Newer text.'));
+  await page.getByText('Newer text.').waitFor();
+  await expect.poll(place).toBe(900);
+});
+
+it('keeps the place while a guide is short for a moment', async () => {
+  await open('a/');
+  await page.evaluate(() => scrollTo(0, 1700));
+  write('docs/a.md', '# Short\n\n## Here');
+  await heading('Short');
+  write('docs/a.md', long('Whole again.'));
+  await page.getByText('Whole again.').waitFor();
+  await expect.poll(place).toBe(1700);
+});
+
+it('shows a problem on the page, and comes back to the same place', async () => {
+  await open('a/');
+  await page.evaluate(() => scrollTo(0, 1700));
+  write('docs/index.md', '# First\n\n[a](a.md#<b>nope)');
+  await heading('The site cannot be shown');
+  expect(await page.getByRole('alert').textContent()).toBe(
+    '@brishstack/press: 1 problem\n  docs/index.md:3 there is no section "#<b>nope" in docs/a.md',
+  );
+  await page.evaluate(axe.source);
+  const violations = await page.evaluate(
+    async () => (await (globalThis as unknown as { axe: typeof axe }).axe.run()).violations,
+  );
+  expect(violations).toEqual([]);
+  // Another mistake in place of the first.
+  write('press.config.js', settings({ base: 'tea' }));
+  await page.getByText('"base" must start with "/"').waitFor();
+  write('press.config.js', settings({ base: '/tea', title: 'Shop' }));
+  await page.getByText('there is no section').waitFor();
+  write('docs/index.md', '# First');
+  await expect.poll(() => page.title()).toBe('A · Shop');
+  await expect.poll(place).toBe(1700);
+});
+
+it('shows a new guide where there was none, and in the list of others', async () => {
+  await open('b/');
+  await heading('Page not found');
+  write('docs/b.md', '# Bee');
+  await heading('Bee');
+  await open('a/');
+  write('docs/b.md', '# Bear');
+  await page.locator('.side a', { hasText: 'Bear' }).waitFor({ state: 'attached' });
+});
+
+it('does not miss a change that came before the page listened', async () => {
+  let changed: Promise<unknown> | undefined;
+  await page.route('**/@vite/client', async (route) => {
+    changed ??= (async () => {
+      write('docs/a.md', long('Newer text.'));
+      await expect.poll(async () => (await fetch(new URL('a/', server.urls[0]))).text()).toContain('Newer text.');
+    })();
+    await changed;
+    await route.continue();
+  });
+  await open('a/');
+  await page.getByText('Newer text.').waitFor();
+});

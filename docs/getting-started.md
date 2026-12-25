@@ -18,23 +18,59 @@ bun add --dev @brishstack/press vite
 
 It needs Node 22 or newer. The packages that draw the pages come with it.
 
-## The first page
+## Start
 
-Write `docs/index.md`:
+In a folder without guides, let `press` write a small site to start from:
 
-```md
-# Tea
-
-How to make good tea.
+```sh
+npx bspress init
 ```
 
-Then build the site:
+It writes `press.config.ts`, `docs/index.md`, `docs/first-guide.md`, and a `package.json` when there is none. It never changes a file. When there is a `docs` or a settings file already, it says so and writes nothing.
+
+With guides in `docs` you need no `init`, and no settings either.
+
+## While you write
+
+```sh
+npx bspress dev
+```
+
+Open the address it prints. When you save a guide, the page shows it by itself, at the place you had scrolled to. This also works for new and deleted guides, pictures, the theme, and the settings with the files they import. Nothing is written to `dist`. `Ctrl+C` ends it.
+
+A mistake shows on the page and in the terminal, with its file, and its line in a guide. Every page shows it, as a build would stop on it too. Put it right, and the page comes back.
+
+The address is `http://localhost:5173/`. When that port is taken, the next free one is used. To choose one:
+
+```sh
+npx bspress dev --port 4000
+```
+
+Only your own computer can open the site. To see it on a phone in the same network, let others in:
+
+```sh
+npx bspress dev --host 0.0.0.0
+```
+
+The page cannot follow what you save when the name of a folder above `node_modules` has a `#`, `?` or `%` in it.
+
+Only the pages, their pictures, the style and the scripts are sent, never another file of your disk.
+
+## Build
 
 ```sh
 npx bspress build
 ```
 
 The site is now in `dist`. Put that folder on any web server. No setting is needed on the server, since each page is an `index.html` in a folder of its own.
+
+To see that folder as a web server would show it:
+
+```sh
+npx bspress preview
+```
+
+It takes `--port` and `--host` as `dev` does, and starts at port 4173. A new build is there when you load the page again. Hidden files and symbolic links in the folder are not sent.
 
 ## Which page gets which address
 
@@ -67,6 +103,7 @@ Another folder than `dist`:
 
 ```sh
 npx bspress build --out site
+npx bspress preview --out site
 ```
 
 The file `.bspress` in it lists what `press` made. The next build deletes and replaces only those files. What you put there yourself, such as a `CNAME`, stays. When a page needs the place of such a file, the build stops and names it, and changes nothing.

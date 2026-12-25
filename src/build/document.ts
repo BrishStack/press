@@ -63,3 +63,16 @@ export function drawMoved(href: string, title: string, language: string, texts: 
     `<main>\n<h1>${escapeHtml(texts.moved)}</h1>\n<p><a href="${quoted(href)}">${escapeHtml(title)}</a></p>\n</main>`,
   );
 }
+
+/** Stands in place of every page of `bspress dev` while there is a problem. */
+export function drawProblem(message: string): string {
+  return draw(
+    'en',
+    'A problem',
+    [
+      '<meta name="color-scheme" content="light dark">',
+      '<style>body{font:1rem/1.6 system-ui;margin:2rem 1.5rem}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>',
+    ],
+    `<main>\n<h1>The site cannot be shown</h1>\n<pre role="alert">${escapeHtml(message)}</pre>\n<p>This page comes back by itself when the file is right again.</p>\n</main>`,
+  );
+}

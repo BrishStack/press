@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Installs the packed package into an empty project, beside the BrishStack packages it needs as peers, and builds
-// a site there.
+// a site there. Then makes one with `init`, and shows it with `dev` and `preview`.
 //
 //   npm run build && npm run check:packed
-import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,6 +20,35 @@ function report(label, passed, detail) {
   console.error(detail);
   process.exitCode = 1;
 }
+/** Starts a command that goes on, asks it for its first page, and ends it as Ctrl+C does. */
+async function tryServer(command, cwd, text, label = command) {
+  const child = spawn(join(cwd, 'node_modules/.bin/bspress'), [command, '--port', '0'], { cwd });
+  const ended = new Promise((resolve) => child.once('exit', (code, signal) => resolve(signal ?? code)));
+  let said = '';
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (part) => (said += part));
+  try {
+    const late = Date.now() + 30_000;
+    while (!said.includes('Ctrl+C') && child.exitCode === null && Date.now() < late)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    const url = /http:\S+/.exec(said)?.[0];
+    const page = url ? await (await fetch(url)).text() : '';
+    report(`${label} shows the site`, page.includes(text), said + page);
+    if (command === 'dev') {
+      // Without both, no page hears of a change.
+      const client = await (await fetch(new URL('/@vite/client', url))).text();
+      const needs = /import ["'](\/@fs\/[^"']+)["']/.exec(client)?.[1];
+      const type = needs && (await fetch(new URL(needs, url))).headers.get('content-type');
+      report(`${label} sends the client that listens`, type === 'text/javascript', `${needs} ${type}`);
+    }
+    child.kill('SIGINT');
+    report(`${label} ends with Ctrl+C`, (await ended) === 'SIGINT', said);
+    const after = url ? await fetch(url).catch(() => 'gone') : '';
+    report(`${label} leaves nothing running`, after === 'gone', said);
+  } finally {
+    child.kill('SIGKILL');
+  }
+}
+
 try {
   const out = execFileSync('npm', ['pack', '--json', '--pack-destination', temp], { cwd: root, encoding: 'utf8' });
   const packed = join(temp, Object.values(JSON.parse(out))[0].filename);
@@ -70,6 +99,45 @@ defineConfig({ titel: 'Shop' });`,
   }
   const wrong = spawnSync('npx', ['bspress', 'biuld'], { cwd: app, encoding: 'utf8', timeout: 60_000 });
   report('a mistake ends with an error', wrong.status === 1 && wrong.stderr.includes('biuld'), wrong.stderr);
+
+  // Not only plain letters: an address has these in another form.
+  const site = join(temp, 'my বই site');
+  mkdirSync(site);
+  const cli = join(app, 'node_modules/.bin/bspress');
+  const init = (cwd) => spawnSync(cli, ['init'], { cwd, encoding: 'utf8', timeout: 60_000 });
+  const first = init(site);
+  report('init makes a site', first.status === 0 && first.stdout.includes('npm install'), first.stderr);
+  // Its package.json names a version that is not published yet.
+  cpSync(join(app, 'node_modules'), join(site, 'node_modules'), { recursive: true, verbatimSymlinks: true });
+  const again = init(site);
+  report('init changes nothing the second time', again.status === 1 && again.stderr.includes('"docs"'), again.stderr);
+  for (const [name, version] of Object.entries(JSON.parse(readFileSync(join(site, 'package.json'), 'utf8')).scripts))
+    report(`it has the script ${name}`, version === `bspress ${name}`, version);
+  // Settings of the project for other tools, which are not for press.
+  const ran = join(temp, 'ran');
+  const postcss = `require('fs').writeFileSync(${JSON.stringify(ran)}, ''); module.exports = { plugins: [] };`;
+  writeFileSync(join(site, 'postcss.config.cjs'), postcss);
+  await tryServer('dev', site, 'My guides');
+  report('dev does not run postcss.config.cjs', !existsSync(ran), 'it did');
+  rmSync(ran, { force: true });
+  report('dev writes nothing', !readdirSync(site).includes('dist'), readdirSync(site));
+  const made = spawnSync('npm', ['run', 'build'], { cwd: site, encoding: 'utf8', timeout: 60_000 });
+  report('what init made builds', made.stdout.includes('Built 2 pages in dist'), made.stderr);
+  report('build does not run postcss.config.cjs', !existsSync(ran), 'it did');
+  await tryServer('preview', site, 'My guides');
+  report('preview does not run postcss.config.cjs', !existsSync(ran), 'it did');
+  // Node shows the line in the file as it was written, which a unit test cannot see.
+  writeFileSync(
+    join(site, 'press.config.ts'),
+    `type Name = string;\n\nexport default {\n  parts: { Side: (view) => view.nope.length as Name },\n};`,
+  );
+  const failed = spawnSync('npx', ['bspress', 'build'], { cwd: site, encoding: 'utf8', timeout: 60_000 });
+  writeFileSync(
+    join(site, 'press.config.ts'),
+    `setTimeout(() => {\n  throw new Error('late');\n});\nPromise.reject(new Error('later'));\nexport default {};`,
+  );
+  await tryServer('dev', site, 'My guides', 'dev, with settings that fail late,');
+  report('a failing part is told with its line', failed.stderr.includes('(press.config.ts:4)'), failed.stderr);
 
   // Every type is checked, also those of the package: it may need none of `markdown-it`, `shiki` or `vite`.
   for (const name of ['markdown-it', 'shiki', 'vite'])

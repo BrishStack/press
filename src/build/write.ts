@@ -6,7 +6,7 @@ import type { Settings } from '../config/index.js';
 import { fail } from '../fail.js';
 
 /** Lists the files that press made in the folder. Nothing else in there is ever changed. */
-const MARK = '.bspress';
+export const MARK = '.bspress';
 
 /** What the output gets, by its path in there: a text, or the file to copy. */
 export type Files = Map<string, { text: string } | { copy: string }>;
@@ -19,8 +19,8 @@ export interface Output {
 }
 
 function readMark(file: string): string[] | undefined {
-  if (!lstatSync(file).isFile()) return undefined;
   try {
+    if (!lstatSync(file).isFile()) return undefined;
     const { files } = JSON.parse(readFileSync(file, 'utf8'));
     return Array.isArray(files) && files.every((path) => typeof path === 'string') ? files : undefined;
   } catch {
@@ -74,17 +74,42 @@ function find(folder: string, path: string) {
   return undefined;
 }
 
-/** The files of the old list that are still there, by their real paths. */
-function findOld({ folder, old }: Output): Set<string> {
-  const mine = new Set<string>();
+/** The files of a list that are still there: their real paths, by those in the list. */
+function findOld({ folder, old }: Output): Map<string, string> {
+  const mine = new Map<string, string>();
   for (const path of old) {
     const found = whyNot(path) ? undefined : find(folder, path);
-    if (found?.isLast && found.file) mine.add(found.file);
+    if (found?.isLast && found.file) mine.set(path, found.file);
   }
   return mine;
 }
 
-/** Stops when a new file has no place, or one that something else has. */
+/** The files that press made in a folder. Never one outside it, whatever the list there says. */
+export function readMade(folder: string): Files {
+  try {
+    const made = findOld({ folder, old: readMark(join(folder, MARK)) ?? [] });
+    return new Map([...made].map(([path, copy]) => [path, { copy }]));
+  } catch {
+    // A build runs, or a folder cannot be read.
+    return new Map();
+  }
+}
+
+/** Stops when a file has a path that cannot be written, whatever is on the disk. */
+export function checkPaths(files: Files): void {
+  // Many disks take `P.png` and `p.png` for the same.
+  const names = new Map([...files.keys()].map((path) => [path.toLowerCase(), path]));
+  for (const path of files.keys()) {
+    const reason = whyNot(path);
+    if (reason) fail(`"${path}" cannot be written: ${reason}. Nothing was changed`);
+    for (let end = path.indexOf('/'); end >= 0; end = path.indexOf('/', end + 1)) {
+      const file = names.get(path.slice(0, end).toLowerCase());
+      if (file) fail(`"${path}" needs a folder where "${file}" is a file. Rename one of them. Nothing was changed`);
+    }
+  }
+}
+
+/** Stops when a new file has the place of something else. */
 function checkNew(folder: string, files: Files, mine: Set<string>): void {
   /** Whether a folder is gone once the old files are. */
   const goes = (path: string): boolean => {
@@ -97,15 +122,7 @@ function checkNew(folder: string, files: Files, mine: Set<string>): void {
       })
     );
   };
-  // Many disks take `P.png` and `p.png` for the same.
-  const names = new Map([...files.keys()].map((path) => [path.toLowerCase(), path]));
   for (const path of files.keys()) {
-    const reason = whyNot(path);
-    if (reason) fail(`"${path}" cannot be written: ${reason}. Nothing was changed`);
-    for (let end = path.indexOf('/'); end >= 0; end = path.indexOf('/', end + 1)) {
-      const file = names.get(path.slice(0, end).toLowerCase());
-      if (file) fail(`"${path}" needs a folder where "${file}" is a file. Rename one of them. Nothing was changed`);
-    }
     const found = find(folder, path);
     if (!found || (found.file && mine.has(found.file)) || (found.stat.isDirectory() && goes(found.at))) continue;
     const name = relative(folder, found.at).replaceAll('\\', '/');
@@ -116,7 +133,7 @@ function checkNew(folder: string, files: Files, mine: Set<string>): void {
 /** Writes a site, and deletes what earlier builds made and this one does not need. */
 export function writeFiles(output: Output, files: Files): void {
   const { folder } = output;
-  const mine = findOld(output);
+  const mine = new Set(findOld(output).values());
   checkNew(folder, files, mine);
 
   mkdirSync(folder, { recursive: true });

@@ -12,6 +12,8 @@ export const drawScript = (): Promise<string> =>
     configFile: false,
     envFile: false,
     publicDir: false,
+    // Else it runs the PostCSS settings that it finds.
+    css: { postcss: {} },
     logLevel: 'silent',
     build: { write: false, modulePreload: false, target: 'es2022', rolldownOptions: { input: ENTRY } },
   }).then((result) => {

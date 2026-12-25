@@ -4,18 +4,17 @@ Turns Markdown guides into a fast site of plain HTML pages.
 
 ## Status
 
-Under construction, and **not released**. Ready: reading guides from one or more folders, checking the links between them, and `bspress build`, which writes every page as plain HTML, with its look. Still to come: a server for writing, search, and examples that run on the page.
+Under construction, and **not released**. Ready: reading guides from one or more folders, checking the links between them, `bspress dev`, which shows the site while you write, and `bspress build`, which writes every page as plain HTML, with its look. Still to come: search, and examples that run on the page.
 
 ## A first look
 
-Write `docs/index.md`, then:
-
 ```sh
 npm install --save-dev @brishstack/press vite
-npx bspress build
+npx bspress init
+npx bspress dev
 ```
 
-The site is in `dist`. The guides need no change: they read the same on GitHub.
+`init` writes a small site to start from. With guides in `docs` you do not need it. `dev` shows each guide as soon as you save it, and `npx bspress build` puts the site in `dist`. The guides need no change: they read the same on GitHub.
 
 - Notes, tables, task lists, footnotes, and code with colours for light and dark, file names, marked lines and tabs.
 - Links between guides are checked, with their `#sections`, also between folders of several repositories. A broken one stops the build, with its file and line.

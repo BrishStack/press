@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Renderable } from '@brishstack/js';
 import { loadConfigFromFile } from 'vite';
-import { decode, toAddress } from '../address.js';
+import { decode, isInside, realPath, toAddress } from '../address.js';
 import { fail, OURS } from '../fail.js';
 import { parts } from '../theme/index.js';
 import { type Texts, textsFor } from '../theme/texts.js';
@@ -28,6 +29,8 @@ export interface Settings {
   /** The file with the values of the theme. */
   theme: string | undefined;
   parts: Parts;
+  /** The settings file, what it imports, and the theme file. */
+  files: string[];
 }
 export interface SiteLanguage {
   code: string;
@@ -42,7 +45,8 @@ export interface SiteSource {
 }
 
 const ENGLISH: Record<string, Language> = { en: { name: 'English' } };
-const NAMES = ['press.config.ts', 'press.config.js', 'press.config.mjs'];
+/** The names that a settings file can have. */
+export const NAMES = ['press.config.ts', 'press.config.js', 'press.config.mjs'];
 const isFolder = (path: string) => statSync(path, { throwIfNoEntry: false })?.isDirectory() ?? false;
 
 /** Whether a folder has another in it, by exactly this name: some disks find one with other capitals too. */
@@ -51,13 +55,28 @@ const hasFolder = (folder: string, [name, ...rest]: string[]): boolean =>
   (readdirSync(folder, { withFileTypes: true }).some((entry) => entry.isDirectory() && entry.name === name) &&
     hasFolder(join(folder, name), rest));
 
+/** Press itself, which is not where a mistake in the settings is. */
+const OWN = fileURLToPath(new URL('..', import.meta.url));
+
+/** What went wrong, and where in the user's own files: ` (press.config.ts:4)`. */
+function tell(reason: unknown, folder: string): string {
+  if (!(reason instanceof Error)) return String(reason);
+  for (const [, file, line] of reason.stack?.matchAll(/(?:\(|at |file:\/\/)((?:[a-z]:)?[\\/][^()]*?):(\d+):\d+/gi) ??
+    [])
+    if (existsSync(file!) && !isInside(OWN, file!) && !/[\\/]node_modules[\\/]/.test(file!))
+      return `${reason.message} (${relative(realPath(folder), file!)}:${line})`;
+  return reason.message;
+}
+
 /** Runs the settings file. Vite does it, as for its own: TypeScript works in every Node, also with imports. */
-async function load(folder: string, name: string): Promise<unknown> {
+async function load(folder: string, name: string) {
   const env = { command: 'build', mode: 'production' } as const;
+  // Vite puts all in one file. With this, an error names the line in the file as it was written.
+  process.setSourceMapsEnabled(true);
   try {
-    return (await loadConfigFromFile(env, join(folder, name), folder, 'silent'))?.config;
+    return (await loadConfigFromFile(env, join(folder, name), folder, 'silent'))!;
   } catch (error) {
-    fail(`${name} could not be read: ${error instanceof Error ? error.message : error}`, error);
+    fail(`${name} could not be read: ${tell(error, folder)}`, error);
   }
 }
 
@@ -67,7 +86,7 @@ const isPlain = (value: unknown) => {
 };
 
 /** A part from the settings, which is named when it goes wrong. */
-function named(part: Part, where: string): Part {
+function named(part: Part, where: string, folder: string): Part {
   return (view) => {
     let drawn: Renderable;
     let kind = '';
@@ -76,10 +95,9 @@ function named(part: Part, where: string): Part {
       if (drawn === undefined) kind = 'undefined';
       while (typeof drawn === 'function') drawn = drawn();
     } catch (reason) {
-      const message = reason instanceof Error ? reason.message : String(reason);
       // A part inside this one, which has its name already.
-      if (message.startsWith(OURS)) throw reason;
-      fail(`${where}: ${message}`, reason);
+      if (reason instanceof Error && reason.message.startsWith(OURS)) throw reason;
+      fail(`${where}: ${tell(reason, folder)}`, reason);
     }
     for (const each of ([drawn] as unknown[]).flat(Number.POSITIVE_INFINITY))
       if (each instanceof Promise) {
@@ -95,7 +113,8 @@ function named(part: Part, where: string): Part {
 /** Reads and checks the settings in a folder. */
 export async function readConfig(folder: string): Promise<Settings> {
   const file = NAMES.find((name) => existsSync(join(folder, name)));
-  const config = file ? await load(folder, file) : {};
+  const loaded = file ? await load(folder, file) : { config: {}, dependencies: [] };
+  const config: unknown = loaded.config;
   if (!file && !isFolder(join(folder, 'docs'))) fail(`there is no folder "docs", and no press.config.ts, in ${folder}`);
   try {
     checkConfig(config);
@@ -123,7 +142,7 @@ export async function readConfig(folder: string): Promise<Settings> {
     fail(`${file}: "theme": there is no file "${config.theme}"`);
 
   const own = Object.fromEntries(
-    Object.entries(config.parts ?? {}).map(([name, part]) => [name, named(part, `${file}: "parts.${name}"`)]),
+    Object.entries(config.parts ?? {}).map(([name, part]) => [name, named(part, `${file}: "parts.${name}"`, folder)]),
   );
 
   return {
@@ -138,5 +157,6 @@ export async function readConfig(folder: string): Promise<Settings> {
     nav: config.nav ?? [],
     theme,
     parts: { ...parts, ...own },
+    files: [...loaded.dependencies, ...(theme ? [theme] : [])],
   };
 }

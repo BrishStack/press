@@ -15,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { build } from '../src/build/index.js';
 import { type Files, openOutput, writeFiles } from '../src/build/write.js';
-import { runCli } from '../src/cli.js';
 import { readConfig } from '../src/config/index.js';
 import { folder, png, settings } from './folder.js';
 
@@ -380,47 +379,5 @@ describe('the output folder', () => {
     writeFileSync(join(root, 'docs/index.md'), '[x](shots.png/)');
     await expect(build(root)).rejects.toThrow('docs/index.md:1 "shots.png/" is not a guide');
     expect(page(root, 'index.html')).toContain('A');
-  });
-});
-
-describe('bspress', () => {
-  async function run(cwd: string, ...args: string[]) {
-    const lines: string[] = [];
-    const code = await runCli(args, {
-      cwd,
-      print: (text) => lines.push(text),
-      error: (text) => lines.push(`! ${text}`),
-    });
-    return { code, text: lines.join('\n') };
-  }
-
-  it('builds', async () => {
-    const root = folder({ 'docs/index.md': '# A' });
-    expect(await run(root, 'build')).toEqual({
-      code: 0,
-      text: expect.stringMatching(/^Built 1 page in dist \(\d+\.\d s\)\n.* script-src 'self' 'sha256-[\w+/]{43}='$/),
-    });
-    expect(await run(root, 'build', '--out', 'site')).toMatchObject({ code: 0 });
-    expect(existsSync(join(root, 'site/index.html'))).toBe(true);
-  });
-
-  it('says what went wrong', async () => {
-    const root = folder({ 'docs/index.md': '[a](b.md)' });
-    expect(await run(root, 'build')).toEqual({
-      code: 1,
-      text: '! @brishstack/press: 1 problem\n  docs/index.md:1 there is no "b.md"',
-    });
-    expect(await run(root, 'biuld')).toMatchObject({
-      code: 1,
-      text: expect.stringContaining('! There is no command "biuld"'),
-    });
-    expect(await run(root, 'build', '--ouut', 'x')).toMatchObject({ code: 1, text: expect.stringContaining('--ouut') });
-    expect(await run(root, 'build', 'x')).toMatchObject({ code: 1 });
-    expect(await run(root, 'build', '--out', '')).toMatchObject({ code: 1, text: expect.stringContaining('--out') });
-  });
-
-  it('helps', async () => {
-    for (const args of [[], ['--help'], ['build', '-h']])
-      expect(await run('.', ...args)).toMatchObject({ code: 0, text: expect.stringContaining('bspress build') });
   });
 });

@@ -5,16 +5,16 @@ import { decode, toAddress } from '../address.js';
 import { readConfig, type Settings } from '../config/index.js';
 import { fail, type Problem } from '../fail.js';
 import { createColours } from '../markdown/colours.js';
-import { render, type Target } from '../markdown/index.js';
+import { render } from '../markdown/index.js';
 import { findPages, type Page } from '../pages/find.js';
 import { type Answer, createLinks } from '../pages/links.js';
 import { createSite, firstPages } from '../pages/site.js';
-import { textsFor } from '../theme/texts.js';
+import { type Texts, textsFor } from '../theme/texts.js';
 import type { View } from '../theme/view.js';
 import { drawBody, drawMoved, drawPage, SCRIPT, START_HASH, STYLE } from './document.js';
 import { drawScript } from './script.js';
 import { drawStyle, findClasses } from './style.js';
-import { type Files, openOutput, writeFiles } from './write.js';
+import { checkPaths, type Files, openOutput, writeFiles } from './write.js';
 
 /** The file of an address: `/a%20b/` → `a b/index.html`. */
 const toFile = (path: string) => `${decode(path.slice(1))}index.html`;
@@ -63,6 +63,102 @@ function stopOn(problems: Problem[]): void {
   fail(`${problems.length} ${problems.length === 1 ? 'problem' : 'problems'}${lines.join('')}`);
 }
 
+/** What a guide became, and what it asked on the way. */
+interface Drawn {
+  text: string;
+  texts: Texts;
+  asked: { kind: 'link' | 'picture'; href: string; answer: string }[];
+  html: string;
+}
+
+export interface Site {
+  pages: number;
+  files: Files;
+}
+
+/**
+ * Gets ready to draw the site of these settings, as often as asked. A guide is read again each time, but its Markdown
+ * is only drawn again when its text, or the answer to one of its links, is another one. `out` is not read,
+ * and `onOutside` hears of the files outside the sources that guides link to.
+ */
+export async function createDrawing(
+  settings: Settings,
+  out: string,
+  onOutside?: (file: string) => void,
+): Promise<() => Promise<Site>> {
+  const { folder } = settings;
+  // Keeps the colours of code that is gone, which no page uses: `build` draws only once.
+  const colours = await createColours();
+  const before = new Map<string, Drawn>();
+
+  return async () => {
+    const { pages, problems } = findPages(settings, out);
+    if (!pages.length)
+      fail(`there is no guide in ${settings.sources.map(({ from }) => relative(folder, from) || '.').join(', ')}`);
+    const { address, pictures, ...find } = createLinks(settings, pages, out, onOutside);
+    const files: Files = new Map();
+    const site = createSite(settings, pages);
+    const classes = new Set<string>();
+    const add = (path: string, view: View) => {
+      const body = drawBody(view);
+      // Only the classes of the theme: those in a guide have rules of their own.
+      findClasses(body.replace(view.html, ''), classes);
+      files.set(path, { text: drawPage(view, settings.base, body) });
+    };
+
+    /** The HTML of a guide: that of the last time, when nothing in it can be different. */
+    async function drawGuide(page: Page): Promise<string> {
+      const { texts } = settings.languages.find(({ code }) => code === page.language)!;
+      const last = before.get(page.path);
+      if (
+        last?.text === page.text &&
+        last.texts === texts &&
+        last.asked.every(({ kind, href, answer }) => JSON.stringify(find[kind](page, href)) === answer)
+      )
+        return last.html;
+      const known = problems.length;
+      const problem = (line: number, message: string) =>
+        problems.push({ file: relative(folder, page.file), line, message });
+      const asked: Drawn['asked'] = [];
+      const ask = (kind: 'link' | 'picture') => (href: string, line: number) => {
+        const answer = find[kind](page, href);
+        asked.push({ kind, href, answer: JSON.stringify(answer) });
+        const { problem: message, ...target } = answer;
+        if (message) problem(line, message);
+        return target;
+      };
+      const options = { colours, texts, link: ask('link'), picture: ask('picture'), problem };
+      const { html } = await render(page.text, options);
+      // One with a problem is drawn again, to tell it again.
+      if (problems.length === known) before.set(page.path, { text: page.text, texts, asked, html });
+      return html;
+    }
+
+    for (const page of pages) {
+      const html = await drawGuide(page);
+      // A page always has a first heading.
+      const heading = page.headings.some(({ level }) => level === 1) ? '' : `<h1>${escapeHtml(page.title)}</h1>\n`;
+      add(toFile(page.path), site.guide(page, heading + html));
+    }
+    problems.push(...addMoved(settings, pages, address, files), ...checkNav(settings, address));
+    for (const [path, view] of site.homes()) add(toFile(path), view);
+    add('404.html', site.missing());
+    const theme = settings.theme && {
+      name: relative(folder, settings.theme),
+      text: readFileSync(settings.theme, 'utf8'),
+    };
+    const style = drawStyle(classes, colours.css(), theme || undefined);
+    problems.push(...style.problems);
+    stopOn(problems);
+
+    files.set(STYLE, { text: style.css });
+    files.set(SCRIPT, { text: await drawScript() });
+    for (const [path, file] of pictures) files.set(decode(path.slice(1)), { copy: file });
+    checkPaths(files);
+    return { pages: pages.length, files };
+  };
+}
+
 export interface Built {
   pages: number;
   /** What a Content Security Policy needs for the one script that stands in every page: `'sha256-…'`. */
@@ -73,51 +169,8 @@ export interface Built {
 export async function build(folder: string, out = 'dist'): Promise<Built> {
   const settings = await readConfig(folder);
   const output = openOutput(settings, resolve(folder, out));
-  const { pages, problems } = findPages(settings, output.folder);
-  if (!pages.length)
-    fail(`there is no guide in ${settings.sources.map(({ from }) => relative(folder, from) || '.').join(', ')}`);
-  const { link, picture, address, pictures } = createLinks(settings, pages, output.folder);
-  const colours = await createColours();
-  const files: Files = new Map();
-  const site = createSite(settings, pages);
-  const classes = new Set<string>();
-  const add = (path: string, view: View) => {
-    const body = drawBody(view);
-    // Only the classes of the theme: those in a guide have rules of their own.
-    findClasses(body.replace(view.html, ''), classes);
-    files.set(path, { text: drawPage(view, settings.base, body) });
-  };
-
-  for (const page of pages) {
-    const file = relative(folder, page.file);
-    const problem = (line: number, message: string) => problems.push({ file, line, message });
-    const ask =
-      (find: typeof link) =>
-      (href: string, line: number): Target => {
-        const { problem: message, ...target } = find(page, href);
-        if (message) problem(line, message);
-        return target;
-      };
-    const { texts } = settings.languages.find(({ code }) => code === page.language)!;
-    const { html } = await render(page.text, { colours, texts, link: ask(link), picture: ask(picture), problem });
-    // A page always has a first heading.
-    const heading = page.headings.some(({ level }) => level === 1) ? '' : `<h1>${escapeHtml(page.title)}</h1>\n`;
-    add(toFile(page.path), site.guide(page, heading + html));
-  }
-  problems.push(...addMoved(settings, pages, address, files), ...checkNav(settings, address));
-  for (const [path, view] of site.homes()) add(toFile(path), view);
-  add('404.html', site.missing());
-  const theme = settings.theme && {
-    name: relative(folder, settings.theme),
-    text: readFileSync(settings.theme, 'utf8'),
-  };
-  const style = drawStyle(classes, colours.css(), theme || undefined);
-  problems.push(...style.problems);
-  stopOn(problems);
-
-  files.set(STYLE, { text: style.css });
-  files.set(SCRIPT, { text: await drawScript() });
-  for (const [path, file] of pictures) files.set(decode(path.slice(1)), { copy: file });
+  const draw = await createDrawing(settings, output.folder);
+  const { pages, files } = await draw();
   writeFiles(output, files);
-  return { pages: pages.length, scriptHash: START_HASH };
+  return { pages, scriptHash: START_HASH };
 }

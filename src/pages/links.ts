@@ -32,8 +32,11 @@ function hostAddress({ from, edit }: SiteSource, file: string): string | undefin
 
 const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
 
-/** Finds the address of every link and picture, and keeps which pictures the site needs. `out` is its folder. */
-export function createLinks(settings: Settings, pages: Page[], out?: string) {
+/**
+ * Finds the address of every link and picture, and keeps which pictures the site needs. `out` is its folder. `onOutside`
+ * hears of each file outside the sources that a guide links to, also of one that is not there.
+ */
+export function createLinks(settings: Settings, pages: Page[], out?: string, onOutside?: (file: string) => void) {
   const { base, folder } = settings;
   const show = (file: string) => relative(folder, file);
   const inSite = (path: string) => base + path.slice(1);
@@ -71,6 +74,10 @@ export function createLinks(settings: Settings, pages: Page[], out?: string) {
     const real = realPath(file);
     if (out && isInside(out, real))
       return { problem: `"${relative(dirname(page.file), file)}" is in the output folder. Keep it with the guides` };
+    if (!isInside(realPath(page.source.from), real))
+      return {
+        problem: `"${relative(dirname(page.file), file)}" is a symbolic link that leads out of the folder of its guides`,
+      };
     // The same file may be written in two ways: with other capitals, or with a letter such as ড় typed the other way.
     const first = taken.get(key) ?? { path, file, real };
     if (first.real !== real) return { problem: `${show(file)} has the address ${path}, as ${show(first.file)} has` };
@@ -104,6 +111,7 @@ export function createLinks(settings: Settings, pages: Page[], out?: string) {
     const found = byFile.get(file.normalize('NFC'));
     const page = found?.find(({ source }) => source === from.source) ?? found?.[0];
     if (page) return toPage(page, rest, false);
+    if (!isInside(from.source.from, file)) onOutside?.(file);
     if (!existsSync(file) || isMisspelt(file)) return { problem: `there is no "${decode(path)}"` };
     if (isFile(file) && pictureType(file) && isInside(from.source.from, file)) return copy(from, file);
     const shown = hostAddress(from.source, file);

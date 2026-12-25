@@ -29,6 +29,7 @@ describe('settings', () => {
       nav: [],
       theme: undefined,
       parts,
+      files: [],
     });
   });
 
@@ -39,6 +40,17 @@ describe('settings', () => {
       'press.config.ts': `import { Name } from './name.ts';\nexport default { title: Name.Site as string, base: '/tea' };`,
     });
     expect(await readConfig(root)).toMatchObject({ title: 'Tea', base: '/tea/', file: 'press.config.ts' });
+  });
+
+  it('names every file it was made from', async () => {
+    const root = folder({
+      'docs/a.md': '',
+      'name.ts': `export const title = 'Tea';`,
+      'theme.css': '',
+      'press.config.ts': `import { title } from './name.ts';\nexport default { title, theme: 'theme.css' };`,
+    });
+    const names = ['name.ts', 'press.config.ts', 'theme.css'];
+    expect((await readConfig(root)).files.sort()).toEqual(names.map((name) => join(root, name)));
   });
 
   it('reads press.config.mjs too', async () => {

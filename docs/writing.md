@@ -60,7 +60,7 @@ Links may start with `https:`, `http:`, `mailto:` or `tel:`. Others, such as `ja
 ![A green leaf](./leaf.png)
 ```
 
-Keep the picture next to the guide, or elsewhere in the folder of its source. It is copied to the site, and the page keeps its place free while it loads. PNG, JPEG, GIF, WebP, AVIF and SVG work.
+Keep the picture next to the guide, or elsewhere in the folder of its source. A symbolic link that leads out of that folder stops the build. It is copied to the site, and the page keeps its place free while it loads. PNG, JPEG, GIF, WebP, AVIF and SVG work.
 
 ## Notes
 
