@@ -1,0 +1,410 @@
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { build } from '../src/build/index.js';
+import { type Files, openOutput, writeFiles } from '../src/build/write.js';
+import { runCli } from '../src/cli.js';
+import { readConfig } from '../src/config/index.js';
+import { folder, png, settings } from './folder.js';
+
+const files = (root: string) =>
+  readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => join(entry.parentPath, entry.name).slice(root.length + 1))
+    .sort();
+const page = (root: string, file: string) => readFileSync(join(root, 'dist', file), 'utf8');
+
+describe('the sample site', () => {
+  it('is the same as the saved files', async () => {
+    const site = fileURLToPath(new URL('site', import.meta.url));
+    const out = join(folder(), 'out');
+    await build(site, out);
+    const made = files(out);
+    for (const file of made)
+      if (!file.endsWith('.png'))
+        await expect(readFileSync(join(out, file), 'utf8')).toMatchFileSnapshot(`site/expected/${file}`);
+    expect(made.filter((file) => !file.endsWith('.png'))).toEqual(files(join(site, 'expected')));
+    expect(made.filter((file) => file.endsWith('.png'))).toEqual(['tea/leaf.png']);
+  });
+});
+
+describe('a page', () => {
+  it('escapes what comes from a guide or the settings', async () => {
+    const root = folder({
+      'docs/index.md': '---\ntitle: "</title><b>"\ndescription: "\\"><b>"\n---\nHi',
+      'press.config.js': settings({ title: '<i>&' }),
+    });
+    await build(root);
+    const html = page(root, 'index.html');
+    expect(html).toContain('<title>&lt;/title&gt;&lt;b&gt; · &lt;i&gt;&amp;</title>');
+    expect(html).toContain('<meta name="description" content="&quot;&gt;&lt;b&gt;">');
+    // A page always has a first heading.
+    expect(html).toContain('<h1>&lt;/title&gt;&lt;b&gt;</h1>');
+  });
+
+  it('has its language and its direction', async () => {
+    const root = folder({
+      'docs/index.md': '# A',
+      'docs/ar/index.md': '# أ',
+      'press.config.js': settings({ languages: { bn: { name: 'বাংলা' }, ar: { name: 'العربية', from: 'ar' } } }),
+    });
+    await build(root);
+    expect(page(root, 'index.html')).toContain('<html lang="bn" dir="ltr">');
+    expect(page(root, 'ar/index.html')).toContain('<html lang="ar" dir="rtl">');
+  });
+
+  it('is made from an empty guide, and from one with Windows line ends', async () => {
+    const root = folder({ 'docs/a.md': '', 'docs/b.md': '# B\r\n\r\nOne\r\ntwo\r\n\r\n```js\r\na\r\nb\r\n```\r\n' });
+    await build(root);
+    expect(page(root, 'a/index.html')).toContain('<h1>A</h1>');
+    expect(page(root, 'b/index.html')).not.toContain('\r');
+  });
+
+  it('stands under its name, whatever that is', async () => {
+    const names = ['a b', '100%', 'c#d?', 'বই', '%2e%2e', '..x'.slice(1)].filter((name) => !name.startsWith('.'));
+    const root = folder(Object.fromEntries(names.map((name) => [`docs/${name}.md`, '# A'])));
+    await build(root);
+    for (const name of names)
+      expect(existsSync(join(root, 'dist', name.normalize('NFC'), 'index.html')), name).toBe(true);
+  });
+});
+
+describe('problems', () => {
+  it('know their line, also after links, code and comments over several lines', async () => {
+    const root = folder({
+      'docs/index.md': `# A
+
+[a](#a
+"title") \`code
+code\` <!-- one
+two --> [b](1.md)
+![c
+c](2.png) and
+[d](3.md)
+
+<!--
+
+[no](4.md)
+
+-->
+
+[e](5.md)`,
+    });
+    await expect(build(root)).rejects.toThrow(`4 problems
+  docs/index.md:6 there is no "1.md"
+  docs/index.md:7 there is no picture "2.png"
+  docs/index.md:9 there is no "3.md"
+  docs/index.md:17 there is no "5.md"`);
+  });
+
+  it('are all told, with file and line, and nothing is written', async () => {
+    const root = folder({
+      'docs/index.md': '# A\n\none\n[x](nope.md) and\n[y](#nope)\n\n| a |\n| - |\n| [z](no.md) |\n',
+      'docs/b.md': '---\ntitle: B\n---\n\n![p](no.png)\n\n> [!NOTE]\n> [q](no.md)\n\n```js mark=9\n```',
+    });
+    await expect(build(root)).rejects.toThrow(
+      `@brishstack/press: 6 problems
+  docs/index.md:4 there is no "nope.md"
+  docs/index.md:5 there is no section "#nope" in docs/index.md
+  docs/index.md:9 there is no "no.md"
+  docs/b.md:5 there is no picture "no.png"
+  docs/b.md:8 there is no "no.md"
+  docs/b.md:10 "mark=9" names a line that is not there`,
+    );
+    expect(existsSync(join(root, 'dist'))).toBe(false);
+  });
+
+  it('are told when there is no guide', async () => {
+    await expect(build(folder({ 'docs/a.txt': '' }))).rejects.toThrow('there is no guide in docs');
+  });
+});
+
+describe('addresses that moved', () => {
+  const site = (moved: Record<string, string>) =>
+    folder({
+      'docs/index.md': '# A',
+      'docs/new.md': '# New & good\n\n## One',
+      'press.config.js': settings({ base: '/x', moved }),
+    });
+
+  it('lead to the new one', async () => {
+    const root = site({ '/old': '/new#one', '/a b/c/': '/', '/gone': 'https://x.y/?a&b' });
+    await build(root);
+    expect(page(root, 'old/index.html')).toContain('<meta http-equiv="refresh" content="0; url=/x/new/#one">');
+    expect(page(root, 'old/index.html')).toContain('<a href="/x/new/#one">New &amp; good</a>');
+    expect(page(root, 'a b/c/index.html')).toContain('url=/x/"');
+    expect(page(root, 'gone/index.html')).toContain('url=https://x.y/?a&amp;b"');
+  });
+
+  it.each([
+    [{ '/old': '/nope' }, '"moved./old": there is no page at /nope'],
+    [{ '/old': '/new#two' }, '"moved./old": there is no section "#two"'],
+    [{ '/new': '/' }, '"moved./new": docs/new.md is at that address'],
+    [{ '/old': '/new', '/OLD/': '/' }, '"moved./OLD/": this address is there twice'],
+  ])('cannot be %j', async (moved, message) => {
+    await expect(build(site(moved as Record<string, string>))).rejects.toThrow(message);
+  });
+});
+
+describe('the output folder', () => {
+  const guides = { 'docs/index.md': '# A', 'docs/b.md': '# B', 'docs/p.png': png(1, 1) };
+  const made = ['.bspress', '404.html', 'assets/press.css', 'index.html'];
+
+  it('loses only what an earlier build made', async () => {
+    const root = folder({ ...guides, 'docs/c/d.md': '# D', 'docs/index.md': '# A\n\n![p](p.png)' });
+    await build(root);
+    const mine = ['CNAME', 'b/notes.txt', 'mine/x.txt', '.git/HEAD'];
+    for (const name of mine) {
+      mkdirSync(dirname(join(root, 'dist', name)), { recursive: true });
+      writeFileSync(join(root, 'dist', name), 'mine');
+    }
+    symlinkSync(join(root, 'docs/index.md'), join(root, 'dist/link'));
+    for (const name of ['b.md', 'c/d.md', 'p.png']) rmSync(join(root, 'docs', name));
+    writeFileSync(join(root, 'docs/index.md'), '# New');
+    await build(root);
+    expect(files(join(root, 'dist'))).toEqual([...made, ...mine].sort());
+    expect(readdirSync(join(root, 'dist'))).not.toContain('c');
+    expect(lstatSync(join(root, 'dist/link')).isSymbolicLink()).toBe(true);
+    expect(page(root, 'index.html')).toContain('New');
+    expect(readFileSync(join(root, 'dist/b/notes.txt'), 'utf8')).toBe('mine');
+  });
+
+  it('keeps guides and pictures written in it, and does not read them', async () => {
+    const root = folder(guides);
+    await build(root, 'docs/public');
+    writeFileSync(join(root, 'docs/public/new.md'), '# New');
+    writeFileSync(join(root, 'docs/public/new.png'), png(1, 1));
+    expect(await build(root, 'docs/public')).toEqual({ pages: 2 });
+    expect(files(join(root, 'docs/public'))).toEqual([...made, 'b/index.html', 'new.md', 'new.png'].sort());
+    writeFileSync(join(root, 'docs/index.md'), '![x](public/new.png)');
+    await expect(build(root, 'docs/public')).rejects.toThrow(
+      'docs/index.md:1 "public/new.png" is in the output folder',
+    );
+  });
+
+  it('stops before a change when something else is in the way', async () => {
+    const root = folder(guides);
+    await build(root);
+    writeFileSync(join(root, 'docs/index.md'), '# New\n\n![p](p.png)');
+    const before = page(root, 'index.html');
+    const put: [string, () => void, string][] = [
+      ['c.md', () => writeFileSync(join(root, 'dist/c'), 'mine'), '"c" is in the way of "c/index.html"'],
+      ['c.md', () => symlinkSync(join(root, 'docs'), join(root, 'dist/c')), '"c" is in the way of "c/index.html"'],
+      ['c.md', () => symlinkSync('nowhere', join(root, 'dist/c')), '"c" is in the way of "c/index.html"'],
+      ['x.md', () => mkdirSync(join(root, 'dist/p.png')), '"p.png" is in the way of "p.png"'],
+    ];
+    for (const [name, make, message] of put) {
+      writeFileSync(join(root, 'docs', name), '');
+      make();
+      await expect(build(root)).rejects.toThrow(message);
+      expect(page(root, 'index.html')).toBe(before);
+      rmSync(join(root, 'dist/c'), { force: true });
+    }
+    rmdirSync(join(root, 'dist/p.png'));
+    mkdirSync(join(root, 'dist/c'));
+    writeFileSync(join(root, 'dist/c/index.html'), 'mine');
+    await expect(build(root)).rejects.toThrow('"c/index.html" is in the way of "c/index.html"');
+    expect(page(root, 'c/index.html')).toBe('mine');
+  });
+
+  it('lets a page and a picture change places, and a name change its capitals', async () => {
+    const root = folder({ 'docs/p.png.md': '# P', 'docs/index.md': '# A', 'docs/q.png': png(1, 1), 'docs/Two.md': '' });
+    await build(root);
+    expect(files(join(root, 'dist'))).toContain('p.png/index.html');
+    renameSync(join(root, 'docs/q.png'), join(root, 'docs/p.png'));
+    rmSync(join(root, 'docs/p.png.md'));
+    renameSync(join(root, 'docs/Two.md'), join(root, 'docs/two.md'));
+    writeFileSync(join(root, 'docs/index.md'), '![p](p.png)');
+    await build(root);
+    expect(files(join(root, 'dist'))).toEqual([...made, 'p.png', 'two/index.html'].sort());
+  });
+
+  it('does not trust its list', async () => {
+    const root = folder({ ...guides, 'outside.txt': 'x', 'other/y.txt': 'y' });
+    await build(root);
+    mkdirSync(join(root, 'dist/.git'));
+    writeFileSync(join(root, 'dist/.git/HEAD'), '');
+    symlinkSync(join(root, 'other'), join(root, 'dist/link'));
+    const list = [
+      '../outside.txt',
+      join(root, 'outside.txt'),
+      'a/../../outside.txt',
+      'link/y.txt',
+      '.GIT/HEAD',
+      '\0',
+      '',
+      '.',
+    ];
+    writeFileSync(join(root, 'dist/.bspress'), JSON.stringify({ files: list }));
+    // The pages of the first build are not on that list, so they are in the way.
+    await expect(build(root)).rejects.toThrow('is in the way of');
+    for (const name of ['404.html', 'index.html', 'b', 'assets']) rmSync(join(root, 'dist', name), { recursive: true });
+    await build(root);
+    for (const name of ['outside.txt', 'other/y.txt', 'dist/.git/HEAD'])
+      expect(existsSync(join(root, name)), name).toBe(true);
+  });
+
+  it('can be cleaned up after a build that was stopped', async () => {
+    const root = folder(guides);
+    const output = openOutput(await readConfig(root), join(root, 'dist'));
+    const some: Files = new Map([
+      ['a.html', { text: '' }],
+      ['b.png', { copy: join(root, 'nope') }],
+    ]);
+    expect(() => writeFiles(output, some)).toThrow('ENOENT');
+    await build(root);
+    expect(files(join(root, 'dist'))).toEqual([...made, 'b/index.html'].sort());
+  });
+
+  it('is left alone when press did not make it', async () => {
+    const root = folder({ ...guides, 'dist/mine.txt': 'x' });
+    await expect(build(root)).rejects.toThrow('"dist" has files that press did not make');
+    expect(files(join(root, 'dist'))).toEqual(['mine.txt']);
+  });
+
+  it('is left alone when its list cannot be read', async () => {
+    for (const mark of ['Made by `bspress build`.\n', '{}', '{"files":[1]}', 'null']) {
+      const root = folder({ ...guides, 'dist/.bspress': mark, 'dist/x.html': '' });
+      await expect(build(root)).rejects.toThrow('"dist/.bspress" does not say which files press made');
+      expect(files(join(root, 'dist'))).toEqual(['.bspress', 'x.html']);
+    }
+  });
+
+  it('may be there and empty, or have only .git', async () => {
+    for (const inside of ['dist', 'dist/.git']) {
+      const root = folder(guides);
+      mkdirSync(join(root, inside), { recursive: true });
+      await build(root);
+      expect(existsSync(join(root, 'dist/index.html'))).toBe(true);
+    }
+  });
+
+  it('gets nothing in .git, and nothing outside', async () => {
+    const root = folder({ 'docs/index.md': '![x](.GIT/x.png)', 'docs/.GIT/x.png': png(1, 1) });
+    await expect(build(root)).rejects.toThrow('".GIT/x.png" cannot be written: ".GIT" is not for pages');
+    expect(existsSync(join(root, 'dist'))).toBe(false);
+  });
+
+  // On Windows a `\` cannot stand in a name.
+  it.skipIf(process.platform === 'win32')('gets nothing outside from an odd name', async () => {
+    const root = folder({ 'docs/index.md': '# A', 'docs/x\\..\\..\\..\\esc.md': '# B' });
+    await expect(build(root)).rejects.toThrow(
+      '"x/../../../esc/index.html" cannot be written: it does not stay in the output folder',
+    );
+    expect(existsSync(join(root, 'dist'))).toBe(false);
+  });
+
+  it('stays as it is when a page and a picture need the same name', async () => {
+    const root = folder(guides);
+    await build(root);
+    writeFileSync(join(root, 'docs/index.md'), '# A\n\n![p](p.png)');
+    writeFileSync(join(root, 'docs/P.png.md'), '# P');
+    await expect(build(root)).rejects.toThrow('"P.png/index.html" needs a folder where "p.png" is a file');
+    expect(existsSync(join(root, 'dist/index.html'))).toBe(true);
+  });
+
+  it('cannot be a file, or hold the guides or the settings', async () => {
+    const root = folder({ ...guides, dist: '', 'docs/.bspress': '', '.bspress': '' });
+    symlinkSync('nowhere', join(root, 'broken'));
+    for (const out of ['dist', 'broken']) await expect(build(root, out)).rejects.toThrow(`"${out}" is not a folder`);
+    for (const out of ['docs', '.', '..'])
+      await expect(build(root, out)).rejects.toThrow('holds the guides or the settings');
+    expect(existsSync(join(root, 'docs/index.md'))).toBe(true);
+  });
+
+  it('cannot hold the settings when the guides are elsewhere', async () => {
+    const config = settings({ sources: [{ from: '../guides', at: '/' }] });
+    const root = folder({ 'guides/a.md': '', 'site/press.config.js': config, 'site/.bspress': '{"files":[]}' });
+    await expect(build(join(root, 'site'), '.')).rejects.toThrow('holds the guides or the settings');
+  });
+
+  it('cannot hold the guides by another name', async () => {
+    const root = folder({ 'site/guides/index.md': '# A', 'site/.bspress': '{"files":["guides/index.md"]}' });
+    symlinkSync(join(root, 'site/guides'), join(root, 'g'));
+    symlinkSync(join(root, 'site'), join(root, 'out'));
+    const tries = [
+      ['g', 'site'],
+      ['site/guides', 'out'],
+      ['g', 'out'],
+    ];
+    // Where capitals make no difference.
+    if (existsSync(join(root, 'SITE'))) tries.push(['site/guides', 'Site']);
+    for (const [from, out] of tries) {
+      writeFileSync(join(root, 'press.config.js'), settings({ sources: [{ from, at: '/' }] }));
+      await expect(build(root, out), `${from} ${out}`).rejects.toThrow('holds the guides or the settings');
+      expect(existsSync(join(root, 'site/guides/index.md'))).toBe(true);
+    }
+  });
+
+  it('gets the pictures, and nothing else from the guides', async () => {
+    const root = folder({ ...guides, 'docs/secret.txt': 'x', 'docs/index.md': '# A\n\n![one](p.png "T")' });
+    await build(root, 'out/site');
+    expect(files(join(root, 'out/site'))).toEqual([...made, 'b/index.html', 'p.png'].sort());
+    expect(readFileSync(join(root, 'out/site/index.html'), 'utf8')).toContain(
+      '<img src="/p.png" alt="one" title="T" width="1" height="1">',
+    );
+  });
+
+  it('is not touched by a link to a folder named like a picture', async () => {
+    const root = folder({ 'docs/index.md': '# A' });
+    await build(root);
+    mkdirSync(join(root, 'docs/shots.png'));
+    writeFileSync(join(root, 'docs/index.md'), '[x](shots.png/)');
+    await expect(build(root)).rejects.toThrow('docs/index.md:1 "shots.png/" is not a guide');
+    expect(page(root, 'index.html')).toContain('A');
+  });
+});
+
+describe('bspress', () => {
+  async function run(cwd: string, ...args: string[]) {
+    const lines: string[] = [];
+    const code = await runCli(args, {
+      cwd,
+      print: (text) => lines.push(text),
+      error: (text) => lines.push(`! ${text}`),
+    });
+    return { code, text: lines.join('\n') };
+  }
+
+  it('builds', async () => {
+    const root = folder({ 'docs/index.md': '# A' });
+    expect(await run(root, 'build')).toEqual({
+      code: 0,
+      text: expect.stringMatching(/^Built 1 page in dist \(\d+\.\d s\)$/),
+    });
+    expect(await run(root, 'build', '--out', 'site')).toMatchObject({ code: 0 });
+    expect(existsSync(join(root, 'site/index.html'))).toBe(true);
+  });
+
+  it('says what went wrong', async () => {
+    const root = folder({ 'docs/index.md': '[a](b.md)' });
+    expect(await run(root, 'build')).toEqual({
+      code: 1,
+      text: '! @brishstack/press: 1 problem\n  docs/index.md:1 there is no "b.md"',
+    });
+    expect(await run(root, 'biuld')).toMatchObject({
+      code: 1,
+      text: expect.stringContaining('! There is no command "biuld"'),
+    });
+    expect(await run(root, 'build', '--ouut', 'x')).toMatchObject({ code: 1, text: expect.stringContaining('--ouut') });
+    expect(await run(root, 'build', 'x')).toMatchObject({ code: 1 });
+    expect(await run(root, 'build', '--out', '')).toMatchObject({ code: 1, text: expect.stringContaining('--out') });
+  });
+
+  it('helps', async () => {
+    for (const args of [[], ['--help'], ['build', '-h']])
+      expect(await run('.', ...args)).toMatchObject({ code: 0, text: expect.stringContaining('bspress build') });
+  });
+});

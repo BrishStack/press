@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hot water · Tea</title>
+<meta name="description" content="How hot the water must be.">
+<link rel="stylesheet" href="/tea-shop/assets/press.css">
+</head>
+<body>
+<main>
+<h1 id="water">Water</h1>
+<figure class="code">
+<figcaption>src/water.ts</figcaption>
+<pre dir="ltr"><code class="language-ts"><span class="k-cf222e-ff7b72">export const </span><span class="k-6639ba-d2a8ff">boil </span><span class="k-cf222e-ff7b72">=</span> (<span class="k-953800-ffa657">cups</span><span class="k-cf222e-ff7b72">: </span><span class="k-0550ae-79c0ff">number</span>) <span class="k-cf222e-ff7b72">=&gt;</span> {
+<mark>  <span class="k-cf222e-ff7b72">const </span><span class="k-0550ae-79c0ff">water </span><span class="k-cf222e-ff7b72">=</span> cups <span class="k-cf222e-ff7b72">* </span><span class="k-0550ae-79c0ff">0.2</span>;</mark>
+<ins>  <span class="k-cf222e-ff7b72">return</span> { water, degrees: <span class="k-0550ae-79c0ff">100</span> };</ins>
+<del>  <span class="k-cf222e-ff7b72">return</span> water;</del>
+};</code></pre>
+</figure>
+<div class="tabs">
+<figure class="code" data-tab="npm">
+<figcaption>npm</figcaption>
+<pre dir="ltr"><code class="language-sh"><span class="k-953800-ffa657">npm </span><span class="k-0a3069-a5d6ff">install @tea/water</span></code></pre>
+</figure>
+<figure class="code" data-tab="pnpm">
+<figcaption>pnpm</figcaption>
+<pre dir="ltr"><code class="language-sh"><span class="k-953800-ffa657">pnpm </span><span class="k-0a3069-a5d6ff">add @tea/water</span></code></pre>
+</figure>
+</div>
+<pre dir="ltr"><code class="language-tsx"><span class="k-cf222e-ff7b72">export default</span> () <span class="k-cf222e-ff7b72">=&gt;</span> &lt;<span class="k-0550ae-7ee787">b </span><span class="k-0550ae-79c0ff">class</span><span class="k-cf222e-ff7b72">=</span><span class="k-0a3069-a5d6ff">&quot;hot&quot;</span>&gt;Water &amp; leaves&lt;/<span class="k-0550ae-7ee787">b</span>&gt;;</code></pre>
+<pre dir="ltr"><code class="language-brew">a language nobody knows</code></pre>
+</main>
+</body>
+</html>

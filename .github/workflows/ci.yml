@@ -1,0 +1,117 @@
+name: CI
+# GitHub's own machines run every job. While this repository is private, they count against the
+# organisation's free Actions minutes; once it is public they are free.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Node ${{ matrix.node }} / TypeScript ${{ matrix.typescript }}
+    # Every Node and TypeScript version on main; a pull request runs the latest toolchain below.
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+        typescript: [5, 7]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - name: Install TypeScript ${{ matrix.typescript }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/ts"
+          npm install --prefix "$RUNNER_TEMP/ts" --no-audit --no-fund "typescript@${{ matrix.typescript }}"
+      - run: npm run typecheck
+        env:
+          TSC: ${{ runner.temp }}/ts/node_modules/.bin/tsc
+      - run: npm test
+      - run: npm run build
+        env:
+          TSC: ${{ runner.temp }}/ts/node_modules/.bin/tsc
+      - run: npm run check:packed
+        env:
+          TSC: ${{ runner.temp }}/ts/node_modules/.bin/tsc
+
+  latest-toolchain:
+    name: Latest npm (release toolchain)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm install --global npm@latest
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:packed
+      - run: npm pack --dry-run
+
+  check:
+    name: Lint and format (Biome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  coverage:
+    name: Coverage thresholds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run coverage
+
+  dco:
+    name: DCO sign-off
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Every commit is signed off by its author
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          missing=0
+          for sha in $(git rev-list --no-merges "$BASE..$HEAD"); do
+            author="$(git log -1 --format='%an <%ae>' "$sha")"
+            # Bots cannot sign off.
+            case "$author" in *"[bot]"*) continue ;; esac
+            if ! git log -1 --format='%B' "$sha" | grep -qF "Signed-off-by: $author"; then
+              echo "::error::Commit $sha is missing 'Signed-off-by: $author'"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Sign off with 'git commit -s'. To fix existing commits: git rebase --signoff $BASE && git push --force-with-lease"
+            exit 1
+          fi

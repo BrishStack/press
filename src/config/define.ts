@@ -1,0 +1,43 @@
+// The settings as people write them. Kept apart from reading them, so that this entry needs no other package.
+
+export interface Source {
+  /** The folder of the guides, as seen from the settings file. */
+  from: string;
+  /** The address its guides get, such as `/ui`. */
+  at: string;
+  /** Where a guide is edited, such as `https://github.com/me/tea/edit/main/docs/:path`. */
+  edit?: string;
+}
+
+export interface SideGroup {
+  text: string;
+  /** Names of guides without `.md`, as seen from the address of the group. */
+  pages: string[];
+}
+
+export interface Language {
+  /** The name in the language itself. */
+  name: string;
+  /** The folder of its guides in each source. The first language has none. */
+  from?: string;
+}
+
+export interface Config {
+  /** The name of the site. */
+  title?: string;
+  /** The address the site is served under. Default: `/`. */
+  base?: string;
+  /** Default: `docs` at `/`. */
+  sources?: Source[];
+  /** The order of the guides under an address. Those it does not name come after, by name. */
+  side?: Record<string, SideGroup[]>;
+  /** By code, such as `en` or `bn`. The first one is that of the guides outside the folders of the others. */
+  languages?: Record<string, Language>;
+  /** Old addresses, and where they lead now. */
+  moved?: Record<string, string>;
+}
+
+/** The settings of a site, for `press.config.ts`. */
+export function defineConfig(config: Config): Config {
+  return config;
+}

@@ -1,0 +1,136 @@
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
+import { decode, isInside, realPath, toAddress } from '../address.js';
+import type { Settings, SiteSource } from '../config/index.js';
+import type { Target } from '../markdown/index.js';
+import { isIndex, type Page, place } from './find.js';
+import { pictureSize, pictureType } from './picture.js';
+
+/** Where something leads, or why it cannot. */
+export type Answer = Target & { problem?: string };
+
+/** `javascript:` and `data:` are not among them. */
+const ALLOWED = ['http', 'https', 'mailto', 'tel'];
+
+/** The scheme as a browser sees it, which leaves out spaces and control characters. */
+function schemeOf(href: string): string | undefined {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: they are what is looked for.
+  return /^([a-z][a-z\d+.-]*):/i.exec(href.replace(/[\u0000-\u0020\u007f-\u00a0]/g, ''))?.[1]?.toLowerCase();
+}
+
+/** Where a file of the repository is shown, told by the address where the guides are edited. */
+function hostAddress({ from, edit }: SiteSource, file: string): string | undefined {
+  // The repository starts after `edit` and the name of the branch.
+  const [, host, branch, folder] = /^(https?:\/\/[^?#]+?\/)edit\/([^/?#]+\/)([^?#]*):path$/.exec(edit ?? '') ?? [];
+  if (!host) return undefined;
+  const path = relative(from, file).split(/[\\/]/).map(encodeURIComponent).join('/');
+  const root = new URL(`${host}blob/${branch}`).href;
+  const { href } = new URL(root + folder + path);
+  return href.startsWith(root) ? href : undefined;
+}
+
+const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
+
+/** Finds the address of every link and picture, and keeps which pictures the site needs. `out` is its folder. */
+export function createLinks(settings: Settings, pages: Page[], out?: string) {
+  const { base, folder } = settings;
+  const show = (file: string) => relative(folder, file);
+  const inSite = (path: string) => base + path.slice(1);
+  const byPath = new Map(pages.map((page) => [page.path, page]));
+  /** By file, and by folder for the page of one. A file can be in two sources. */
+  const byFile = new Map<string, Page[]>();
+  const add = (file: string, page: Page) => {
+    const key = file.normalize('NFC');
+    byFile.set(key, [...(byFile.get(key) ?? []), page]);
+  };
+  for (const page of pages) {
+    add(page.file, page);
+    if (isIndex(page.file)) add(dirname(page.file), page);
+  }
+  const pictures = new Map<string, string>();
+  const taken = new Map<string, { path: string; file: string; real: string }>();
+  const sizes = new Map<string, Answer>();
+
+  function toPage(page: Page, rest: string, here: boolean): Answer {
+    const at = rest.indexOf('#');
+    const id = at < 0 ? '' : decode(rest.slice(at + 1)).normalize('NFC');
+    // `#` and `#top` are the top of every page.
+    if (id && id !== 'top' && !page.headings.some((heading) => heading.id === id))
+      return { problem: `there is no section "#${id}" in ${show(page.file)}` };
+    const section = at < 0 ? '' : rest.slice(0, at + 1) + encodeURIComponent(id);
+    return { href: (here ? '' : inSite(page.path)) + (at < 0 ? rest : section) };
+  }
+
+  /** Takes a picture into the site. */
+  function copy(page: Page, file: string): Answer {
+    const { rest, address } = place(settings, page.source, file);
+    const path = address(rest).slice(0, -1);
+    const key = path.toLowerCase();
+    const real = realPath(file);
+    if (out && isInside(out, real))
+      return { problem: `"${relative(dirname(page.file), file)}" is in the output folder. Keep it with the guides` };
+    // The same file may be written in two ways: with other capitals, or with a letter such as ড় typed the other way.
+    const first = taken.get(key) ?? { path, file, real };
+    if (first.real !== real) return { problem: `${show(file)} has the address ${path}, as ${show(first.file)} has` };
+    taken.set(key, first);
+    pictures.set(first.path, first.file);
+    return { href: inSite(first.path) };
+  }
+
+  /** An address of the site itself, such as `/ui/select#size`. */
+  function address(href: string): Answer {
+    const [, path = '', rest = ''] = /^([^?#]*)(.*)$/s.exec(href)!;
+    const page = byPath.get(toAddress(decode(path)));
+    return page ? toPage(page, rest, false) : { problem: `there is no page at ${decode(path)}` };
+  }
+
+  function link(from: Page, href: string): Answer {
+    const scheme = schemeOf(href);
+    if (scheme) return ALLOWED.includes(scheme) ? { href } : { problem: `a link to "${scheme}:" is not allowed` };
+    if (!href) return { problem: 'a link leads nowhere' };
+    if (href.startsWith('//')) return { href };
+    if (href.startsWith('/')) return address(href);
+
+    const [, path = '', rest = ''] = /^([^?#]*)(.*)$/s.exec(href)!;
+    if (!path) return toPage(from, rest, true);
+    const file = resolve(dirname(from.file), decode(path));
+    const found = byFile.get(file.normalize('NFC'));
+    const page = found?.find(({ source }) => source === from.source) ?? found?.[0];
+    if (page) return toPage(page, rest, false);
+    if (!existsSync(file) || isMisspelt(file)) return { problem: `there is no "${decode(path)}"` };
+    if (isFile(file) && pictureType(file) && isInside(from.source.from, file)) return copy(from, file);
+    const shown = hostAddress(from.source, file);
+    if (shown) return { href: shown + rest };
+    return {
+      problem: `"${decode(path)}" is not a guide of this site. With "edit" in its source, a link leads to files of the same repository`,
+    };
+  }
+
+  /** A guide that is there, but under other capitals: some disks find it, GitHub and the site do not. */
+  const names = new Set([...byFile.keys()].map((file) => file.toLowerCase()));
+  const isMisspelt = (file: string) => names.has(file.normalize('NFC').toLowerCase());
+
+  function picture(from: Page, href: string): Answer {
+    const scheme = schemeOf(href);
+    if (scheme) return /^https?$/.test(scheme) ? { href } : { problem: `a picture from "${scheme}:" is not allowed` };
+    if (href.startsWith('//')) return { href };
+    if (href.startsWith('/')) return { problem: `write "${href}" as seen from the guide, such as "./picture.png"` };
+    const [, path = '', rest = ''] = /^([^?#]*)(.*)$/s.exec(href)!;
+    const name = decode(path);
+    const file = resolve(dirname(from.file), name);
+    if (!isFile(file)) return { problem: `there is no picture "${name}"` };
+    const type = pictureType(file);
+    if (!type) return { problem: `"${name}" is not a picture of a kind that press knows` };
+    if (!isInside(from.source.from, file)) return { problem: `"${name}" is outside the folder of its guides` };
+    let size = sizes.get(file);
+    if (!size) {
+      size = pictureSize(readFileSync(file), type) ?? { problem: `the size of "${name}" cannot be read` };
+      sizes.set(file, size);
+    }
+    const copied = copy(from, file);
+    if (size.problem || copied.problem) return { problem: (size.problem ?? copied.problem)! };
+    return { ...size, href: copied.href + rest };
+  }
+
+  return { link, picture, address, pictures };
+}

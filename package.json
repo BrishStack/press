@@ -1,0 +1,80 @@
+{
+  "name": "@brishstack/press",
+  "version": "0.0.0",
+  "description": "Turns Markdown guides into a fast site of plain HTML pages.",
+  "keywords": [
+    "brishstack",
+    "documentation",
+    "docs",
+    "markdown",
+    "static-site-generator"
+  ],
+  "license": "MIT",
+  "author": "BrishStack",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BrishStack/press.git"
+  },
+  "homepage": "https://github.com/BrishStack/press#readme",
+  "bugs": {
+    "url": "https://github.com/BrishStack/press/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "bspress": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "typecheck": "\"${TSC:-tsc}\" --noEmit",
+    "build": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\" && \"${TSC:-tsc}\" -p tsconfig.build.json",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "biome check --error-on-warnings .",
+    "check:packed": "node scripts/check-packed.mjs",
+    "changeset": "changeset",
+    "version-packages": "changeset version && node scripts/sync-version.mjs && npm install --package-lock-only"
+  },
+  "dependencies": {
+    "markdown-it": "^15.2.1",
+    "shiki": "^4.8.2"
+  },
+  "peerDependencies": {
+    "typescript": ">=5",
+    "vite": ">=8"
+  },
+  "peerDependenciesMeta": {
+    "typescript": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@brishstack/tsconfig": "^0.1.1",
+    "@changesets/cli": "^3.1.0",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "5.1.2"
+  },
+  "sideEffects": false
+}

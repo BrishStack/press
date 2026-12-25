@@ -1,0 +1,134 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
+import { decode, realPath, toAddress } from '../address.js';
+import type { Settings, SiteSource } from '../config/index.js';
+import type { Problem } from '../fail.js';
+import { type Heading, read } from '../markdown/index.js';
+
+export interface Page {
+  /** The address in the site, without its base: `/ui/select/`. */
+  path: string;
+  /** The guide on the disk. */
+  file: string;
+  title: string;
+  /** Empty when the guide has no paragraph. */
+  description: string;
+  headings: Heading[];
+  /** The code of its language. */
+  language: string;
+  /** What stands in the file. */
+  text: string;
+  source: SiteSource;
+}
+
+/** The page of its folder. */
+export const isIndex = (file: string) => /^(?:index|readme)\.md$/i.test(basename(file));
+
+/** Every guide in a folder. Hidden files, installed packages, links to other places and the output are left out. */
+function* guides(folder: string, out: string | undefined): Generator<string> {
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
+    const path = join(folder, entry.name);
+    if (entry.isDirectory()) {
+      if (realPath(path) !== out) yield* guides(path, out);
+    } else if (entry.isFile() && /\.md$/i.test(entry.name)) yield path;
+  }
+}
+
+/** A file as seen from its source, with `/`, without the folder of its language; and that language. */
+export function place({ languages }: Settings, source: SiteSource, file: string) {
+  const path = relative(source.from, file).replaceAll('\\', '/');
+  const language = languages.find(({ from }) => from && path.startsWith(`${from}/`));
+  const rest = language ? path.slice(language.from!.length + 1) : path;
+  return {
+    language: language?.code ?? languages[0]!.code,
+    rest,
+    /** Where it stands in the site. The language comes first, as in `/bn/ui/select/`. */
+    address: (name: string) => toAddress(`${language?.code ?? ''}/${source.at}/${name}`),
+  };
+}
+
+/** `first-steps` → `First steps` */
+function fromName(name: string): string {
+  const words = name.replace(/[-_]+/g, ' ').trim();
+  return words && words[0]!.toUpperCase() + words.slice(1);
+}
+
+const { compare } = new Intl.Collator('en', { numeric: true });
+/** Folder by folder, `2-a` before `10-b`, and the page of a folder before those in it. */
+function byName(a: string[], b: string[]): number {
+  for (const [at, part] of a.entries()) {
+    if (b[at] === undefined) return 1;
+    const order = compare(part, b[at]) || (part < b[at] ? -1 : part > b[at] ? 1 : 0);
+    if (order) return order;
+  }
+  return a.length - b.length;
+}
+
+/** The addresses that the settings put in order, with their place in it. */
+function sideOrder({ side }: Settings) {
+  const order = new Map<string, { rank: number; key: string; name: string }>();
+  for (const [key, groups] of Object.entries(side))
+    for (const name of groups.flatMap(({ pages }) => pages)) {
+      const path = toAddress(`${decode(key)}/${name.replace(/(^|\/)index$/, '$1')}`);
+      if (!order.has(path)) order.set(path, { rank: order.size, key, name });
+    }
+  return order;
+}
+
+/** All guides as pages: by language, then by source, then as the settings say, then by name. `out` is not read. */
+export function findPages(settings: Settings, out?: string): { pages: Page[]; problems: Problem[] } {
+  const { folder, sources, languages, title } = settings;
+  const side = sideOrder(settings);
+  const named = new Set<string>();
+  const problems: Problem[] = [];
+
+  const found = sources.flatMap((source, sourceAt) =>
+    [...guides(source.from, out)].map((file) => {
+      const { language, rest, address } = place(settings, source, file);
+      const name = isIndex(file) ? rest.slice(0, -basename(file).length) : rest.slice(0, -3);
+      // The same page in every language has the same place.
+      const own = toAddress(`${source.at}/${name}`);
+      const rank = side.get(own)?.rank ?? Number.POSITIVE_INFINITY;
+      named.add(own);
+      const path = address(name);
+      const text = readFileSync(file, 'utf8');
+      const about = read(text);
+      const last = decode(own.split('/').at(-2)!);
+      const page: Page = {
+        path,
+        file,
+        title: about.title ?? (own === '/' ? (title ?? 'Home') : fromName(last)),
+        description: about.description,
+        headings: about.headings,
+        language,
+        text,
+        source,
+      };
+      const parts = name.split('/').filter(Boolean);
+      return { page, order: [languages.findIndex(({ code }) => code === language), sourceAt, rank] as const, parts };
+    }),
+  );
+  found.sort((a, b) => {
+    for (const at of [0, 1, 2] as const) if (a.order[at] !== b.order[at]) return a.order[at] < b.order[at] ? -1 : 1;
+    return byName(a.parts, b.parts) || (a.page.file < b.page.file ? -1 : 1);
+  });
+  const pages = found.map(({ page }) => page);
+
+  for (const [path, { key, name }] of side)
+    if (!named.has(path))
+      problems.push({ file: settings.file!, message: `"side.${key}" names "${name}", but there is no such page` });
+  const taken = new Map<string, Page>();
+  for (const page of pages) {
+    // On many disks two names that differ only in capitals are one file.
+    const key = page.path.toLowerCase();
+    const other = taken.get(key);
+    if (other)
+      problems.push({
+        file: relative(folder, page.file),
+        message: `has the address ${page.path}, as ${relative(folder, other.file)} has`,
+      });
+    else taken.set(key, page);
+  }
+  return { pages, problems };
+}
