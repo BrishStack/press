@@ -4,6 +4,8 @@
 
 ## Install
 
+`press` is not on npm yet. Until its first release, these commands find nothing.
+
 ```sh tab=npm
 npm install --save-dev @brishstack/press vite
 ```
