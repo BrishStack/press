@@ -2,7 +2,7 @@
 
 type SectionData = [id: string, heading: string, text: string, names: string];
 /** A page as it is sent to the browser. */
-export type PageData = [title: string, href: string, sections: SectionData[]];
+export type PageData = [title: string, href: string, sections: SectionData[], language?: string];
 
 /** A section, ready to be searched. */
 interface Entry {
@@ -11,6 +11,8 @@ interface Entry {
   heading: string;
   text: string;
   names: string;
+  /** When it is not the one of the search. */
+  language: string | undefined;
   isStart: boolean;
   /** The same four, folded. */
   folded: { title: string; heading: string; text: string; names: string };
@@ -25,6 +27,8 @@ export interface Result {
   text: [part: string, marked: boolean][];
   /** Whether that text is a list of names in code. */
   code: boolean;
+  /** The language of the page, when it is not the one of the search. */
+  language: string | undefined;
 }
 
 /** How many are shown. */
@@ -66,10 +70,10 @@ export function fold(text: string): string {
 
 /** Gets the data ready, once. */
 export const openIndex = (pages: PageData[]): Entry[] =>
-  pages.flatMap(([title, href, sections]) => {
+  pages.flatMap(([title, href, sections, language]) => {
     const foldedTitle = fold(title);
     return sections.map(([id, heading, text, names]) => ({
-      ...{ title, heading, text, names, isStart: !id },
+      ...{ title, heading, text, names, language, isStart: !id },
       href: id ? `${href}#${encodeURIComponent(id)}` : href,
       folded: { title: foldedTitle, heading: fold(heading), text: fold(text), names: fold(names) },
     }));
@@ -233,13 +237,13 @@ export function search(index: Entry[], typed: string, language: string): { resul
     .filter(({ points }) => points > 0)
     .sort((a, b) => b.points - a.points);
   const results = found.slice(0, MOST).map(({ entry }) => {
-    const { title, heading, href, text, names, folded } = entry;
+    const { title, heading, href, text, names, folded, language: own } = entry;
     const code = words.some(
       (word) => ![folded.title, folded.heading, folded.text].some((there) => there.includes(word)),
     );
     const parts = words.length > 1 ? [phrase, ...words] : words;
     return {
-      ...{ title, heading, href, code },
+      ...{ title, heading, href, code, language: own },
       text: code ? shorten(names, folded.names, parts, language) : shorten(text, folded.text, parts, language),
     };
   });

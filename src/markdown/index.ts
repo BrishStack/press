@@ -12,6 +12,7 @@ import { lines } from './lines.js';
 import { plain, type Section, sectionsOf } from './sections.js';
 import { createSlugger } from './slug.js';
 import { tables } from './tables.js';
+import { write } from './write.js';
 
 export { type Block, type CodeInfo, isScript, type Shown } from './code.js';
 export type { Heading } from './heading.js';
@@ -20,6 +21,8 @@ export type { Section } from './sections.js';
 /** Where a link or a picture leads. Without an address it is left out of the page. */
 export interface Target {
   href?: string;
+  /** Where it leads from the text alone, when that is another address. */
+  plain?: string | undefined;
   width?: number;
   height?: number;
 }
@@ -118,12 +121,14 @@ function resolve(tokens: Token[], { link, picture }: RenderOptions): void {
     for (const child of token.children ?? []) {
       const at = line + (child.map?.[0] ?? 0);
       if (child.type === 'link_open') {
-        const { href } = link(String(child.attrGet('href') ?? ''), at);
+        const { href, plain } = link(String(child.attrGet('href') ?? ''), at);
         child.attrs = href === undefined ? null : child.attrs;
         if (href !== undefined) child.attrSet('href', href);
+        child.meta = { plain };
       } else if (child.type === 'image') {
-        const { href, width, height } = picture(String(child.attrGet('src') ?? ''), at);
+        const { href, plain, width, height } = picture(String(child.attrGet('src') ?? ''), at);
         child.attrSet('src', href ?? '');
+        child.meta = { plain };
         if (width !== undefined) child.attrSet('width', width);
         if (height !== undefined) child.attrSet('height', height);
       }
@@ -167,12 +172,13 @@ const isLink = ({ children }: Token) =>
   children?.[0]?.type === 'link_open' &&
   children.findIndex(({ type }) => type === 'link_close') === children.length - 1;
 
-/** A guide as HTML. */
-export async function render(source: string, options: RenderOptions): Promise<{ html: string }> {
+/** A guide as HTML, and as Markdown with only what that shows. */
+export async function render(source: string, options: RenderOptions): Promise<{ html: string; markdown: string }> {
   const { front, tokens, blocks, wrong } = parse(source);
   const { colours, texts, example, problem } = options;
   for (const [line, message] of wrong) problem(line, message);
   resolve(tokens, options);
+  const markdown = write(tokens);
   const live = blocks.filter(({ info }) => info.live);
   const shown = new Map(live.map(({ line, info }, at) => [info, { ...example(line), number: at + 1 }]));
 
@@ -193,5 +199,5 @@ export async function render(source: string, options: RenderOptions): Promise<{ 
   const renderer = Object.assign(Object.create(md.renderer) as typeof md.renderer, {
     rules: { ...md.renderer.rules, fence: draw, code_block: draw },
   });
-  return { html: renderer.render(groupTabs(tokens, texts), md.options, { texts }) };
+  return { markdown, html: renderer.render(groupTabs(tokens, texts), md.options, { texts }) };
 }

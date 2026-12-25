@@ -152,6 +152,7 @@ describe('languages', () => {
     'docs/water.md': '# Water',
     'docs/bn/index.md': '# চা',
     'docs/bn/cups/small.md': '# ছোট',
+    'docs/bn/only.md': '# শুধু বাংলায়',
   };
   const languages: Config['languages'] = {
     en: { name: 'English' },
@@ -163,7 +164,9 @@ describe('languages', () => {
     const { read } = await make(files, { languages });
     expect(chosen(read('cups/small/index.html'))).toEqual(['English /cups/small/ true', 'বাংলা /bn/cups/small/']);
     expect(chosen(read('bn/cups/small/index.html'))).toEqual(['English /cups/small/', 'বাংলা /bn/cups/small/ true']);
-    expect(chosen(read('water/index.html'))[1]).toBe('বাংলা /bn/');
+    // Nobody translated it, but it has its place.
+    expect(chosen(read('water/index.html'))[1]).toBe('বাংলা /bn/water/');
+    expect(chosen(read('bn/only/index.html'))).toEqual(['English /', 'বাংলা /bn/only/ true']);
     expect(read('water/index.html')).toContain('hreflang="bn" lang="bn"');
   });
 
@@ -189,7 +192,7 @@ describe('languages', () => {
     // To the Bangla page where there is one.
     expect(links(part(page, '<nav class="hidden lg:block"', 'nav'))).toEqual([
       'কাপ /bn/cups/small/ page',
-      'Water /water/',
+      'Water /bn/water/',
     ]);
   });
 
@@ -249,7 +252,8 @@ describe('the first page', () => {
     );
     expect(links(home(read('index.html')))).toEqual(['Start reading /ui/', 'The parts /ui/', 'Js /js/b/']);
     expect(home(read('index.html'))).toContain('<code>/ui</code>');
-    expect(links(home(read('bn/index.html')))).toEqual(['পড়া শুরু করুন /bn/js/b/', 'খ /bn/js/b/']);
+    expect(links(home(read('bn/index.html')))).toEqual([...['পড়া শুরু করুন /bn/ui/', 'The parts /bn/ui/', 'Js /bn/js/b/']]);
+    expect(home(read('bn/index.html'))).toContain('<a href="/bn/ui/"><bdi lang="en">The parts</bdi></a>');
   });
 
   it('is there when all guides are in another language', async () => {
@@ -266,9 +270,29 @@ describe('the first page', () => {
 describe('the other pages', () => {
   it('the one for a wrong address speaks the first language', async () => {
     const { read } = await make({ 'docs/a.md': '' }, { base: '/x', languages: { bn: { name: 'বাংলা' } } });
-    expect(read('404.html')).toContain('<html lang="bn" dir="ltr">');
+    expect(read('404.html')).toContain('<html lang="bn" dir="ltr" data-spaced>');
     expect(read('404.html')).toContain('<h1>পাতাটি পাওয়া যায়নি</h1>');
     expect(read('404.html')).toContain('<a href="/x/">প্রথম পাতায় যান</a>');
+  });
+
+  it('the one for a wrong address speaks each language of the site, once', async () => {
+    const { read } = await make(
+      { 'docs/a.md': '', 'docs/bn/a.md': '', 'docs/de/a.md': '', 'docs/ar/a.md': '' },
+      {
+        languages: {
+          en: { name: 'English' },
+          bn: { name: 'বাংলা', from: 'bn' },
+          // Its texts are those in English.
+          de: { name: 'Deutsch', from: 'de' },
+          ar: { name: 'العربية', from: 'ar', texts: { missing: 'غير موجودة' } },
+        },
+      },
+    );
+    const page = part(read('404.html'), '<main', 'main');
+    expect(page.match(/<h[12]>[^<]*/g)).toEqual([...['<h1>Page not found', '<h2>পাতাটি পাওয়া যায়নি', '<h2>غير موجودة']]);
+    expect(page).toContain('<div lang="bn" dir="ltr">');
+    expect(page).toContain('<div lang="ar" dir="rtl">');
+    expect(links(page)).toEqual(['To the first page /', 'প্রথম পাতায় যান /bn/', 'To the first page /ar/']);
   });
 
   it('the one for an address that moved speaks the language of the new one', async () => {
@@ -312,7 +336,7 @@ describe('a guide', () => {
     for (const file of ['index.html', 'b/index.html', '404.html']) {
       expect(read(file), file).not.toContain('<img');
       expect(read(file).match(/<\/title>/g)).toHaveLength(1);
-      expect(read(file).match(/<\/script>/g)).toHaveLength(2);
+      expect(read(file).match(/<\/script>/g)).toHaveLength(3);
       // Outside the quotes of its values, no tag has a listener.
       for (const [tag] of read(file).matchAll(/<[a-z][^<>]*>/g))
         expect(tag.replace(/"[^"]*"/g, '')).not.toMatch(/\son\w+\s*=/);
@@ -396,11 +420,14 @@ describe('the look', () => {
 
   it('allows a strict Content Security Policy', async () => {
     const root = folder({ 'docs/index.md': '# A' });
-    const { scriptHash } = await build(root);
+    const { policy } = await build(root);
     const page = readFileSync(join(root, 'dist/index.html'), 'utf8');
-    const inline = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(([, text]) => text!);
-    expect(inline).toHaveLength(1);
-    expect(scriptHash).toBe(`'sha256-${createHash('sha256').update(inline[0]!).digest('base64')}'`);
+    const inline = [...page.matchAll(/<script(?: type="speculationrules")?>([\s\S]*?)<\/script>/g)].map(
+      ([, text]) => text!,
+    );
+    expect(inline).toHaveLength(2);
+    const hashes = inline.map((text) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`);
+    expect(policy).toBe(`default-src 'self'; script-src 'self' ${hashes.join(' ')}`);
   });
 });
 

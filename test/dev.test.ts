@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { build } from '../src/build/index.js';
+import { build, createDrawing } from '../src/build/index.js';
+import { readConfig } from '../src/config/index.js';
 import { guard, readFiles } from '../src/dev/send.js';
 import { dev, type Served } from '../src/dev/index.js';
 import { preview } from '../src/dev/preview.js';
@@ -148,6 +149,33 @@ describe('bspress dev', () => {
     await shows('/', '<title>A · Again</title>');
   });
 
+  it('shows a new translation, and a new picture for other sites', async () => {
+    const root = folder({
+      'docs/a.md': '# A',
+      'docs/bn/index.md': '# চা',
+      'p.png': png(1, 1),
+      'press.config.js': settings({
+        site: 'https://tea.example',
+        picture: { from: 'p.png', text: 'Tea' },
+        languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } },
+      }),
+    });
+    const { shows, write, get } = await start(root);
+    await shows('/bn/a/', 'role="note"');
+    expect(await get('/a/index.md')).toMatchObject({
+      status: 200,
+      type: 'text/markdown; charset=utf-8',
+      body: '# A\n',
+    });
+    write('p.png', png(9, 1));
+    await shows('/a/', 'og:image:width" content="9"');
+    write('docs/bn/a.md', '# ক');
+    await shows('/bn/a/', '>ক</h1>');
+    expect((await get('/bn/a/')).body).not.toContain('role="note"');
+    rmSync(join(root, 'docs/bn/a.md'));
+    await shows('/bn/a/', 'role="note"');
+  });
+
   it('shows sources beside the folder, and files that they link to', async () => {
     const edit = 'https://github.com/a/b/edit/main/docs/:path';
     const root = folder({
@@ -249,6 +277,33 @@ describe('bspress dev', () => {
   });
 });
 
+describe('what is kept from the last drawing', () => {
+  /** Draws as `bspress dev` does, but only when asked. */
+  async function drawing(files: Record<string, string>) {
+    const languages = { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } };
+    const root = folder({ ...files, 'press.config.js': settings({ languages }) });
+    const draw = await createDrawing(await readConfig(root), join(root, 'dist'));
+    return async (path: string, changed: Record<string, string> = {}) => {
+      for (const [name, text] of Object.entries(changed)) writeFileSync(join(root, name), text);
+      const file = (await draw()).files.get(path)!;
+      return 'text' in file ? file.text : '';
+    };
+  }
+
+  it('is drawn again when only the page in another language changed', async () => {
+    const page = await drawing({ 'docs/a.md': '# A\n\n## One', 'docs/bn/a.md': '# A\n\n## One' });
+    expect(await page('a/index.html')).toContain('data-same');
+    expect(await page('a/index.html', { 'docs/bn/a.md': '# A\n\n## Two' })).not.toContain('data-same');
+  });
+
+  it('is drawn again in its own words when a translation has the text of the original', async () => {
+    const text = '# A\n\n> [!NOTE]\n> x';
+    const page = await drawing({ 'docs/a.md': text, 'docs/bn/b.md': '' });
+    expect(await page('bn/a/index.html')).toContain('class="note-title">Note<');
+    expect(await page('bn/a/index.html', { 'docs/bn/a.md': text })).toContain('class="note-title">মনে রাখুন<');
+  });
+});
+
 describe('two saves close together', () => {
   // Another process: drawing holds this one up, and the second save must not wait for it.
   const saveTwice = (file: string, half: string, whole: string) =>
@@ -299,7 +354,7 @@ describe('two saves close together', () => {
 /** Every way to ask for a file that is not of the site. */
 const outside = (root: string, base: string) =>
   [
-    ...['press.config.js', '.env', 'package.json', 'node_modules/x/index.js', 'docs/index.md', 'index.md', 'notes.txt'],
+    ...['press.config.js', '.env', 'package.json', 'node_modules/x/index.js', 'docs/index.md', 'notes.txt', 'notes.md'],
     ...['.hidden.md', '.hidden/', '.git/config', '.bspress', 'link.txt', 'link/secret.txt', 'secret/'],
     ...['../.env', '%2e%2e/.env', '..%2f.env', '..%5c.env', '%252e%252e/.env', './../.env', 'start/../../.env'],
     ...['assets/../../.env', '....//.env', '/.env', '%00', '.env%00.html', '.env?raw', '.env?import', '.env?url'],

@@ -5,7 +5,7 @@ import { type Browser, type BrowserContextOptions, chromium, firefox, type Page,
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 import { build } from '../../src/build/index.js';
 import { folder, settings } from '../folder.js';
-import { serve } from '../serve.js';
+import { isError, serve } from '../serve.js';
 
 const name = inject('browser');
 let browser: Browser;
@@ -52,8 +52,7 @@ async function open(
   prepare?: (page: Page) => Promise<unknown>,
 ) {
   const root = folder({ 'press.config.js': settings({ base: '/tea/' }), ...files });
-  const { scriptHash } = await build(root);
-  const policy = `default-src 'none'; script-src 'self' ${scriptHash}; style-src 'self'; img-src 'self'; frame-src 'self'`;
+  const { policy } = await build(root);
   site = await serve(join(root, 'dist'), '/tea/', { policy });
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
@@ -62,7 +61,7 @@ async function open(
   });
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(String(error)));
-  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  page.on('console', (message) => isError(message) && errors.push(message.text()));
   await prepare?.(page);
   await page.goto(site.url);
   return page;
@@ -105,6 +104,23 @@ describe('a live example', () => {
     expect(asked.filter((path) => path.includes('/live/')).length).toBeGreaterThan(0);
     // Nothing from elsewhere: the policy would have told it too.
     expect(asked.every((path) => path.startsWith('/tea/'))).toBe(true);
+  });
+
+  it('hears that the policy blocks a style attribute, but not one that the example works out', async () => {
+    const page = await open({
+      'docs/index.md': `# A\n\n${fence('export default () => <p style="color:red">Red</p>;')}\n${fence('const color = "red";\nexport default () => <p style={{ color }}>Red</p>;')}`,
+    });
+    const colour = (at: number) =>
+      box(page, at)
+        .getByText('Red')
+        .evaluate((el) => getComputedStyle(el).color);
+    // The others say that they blocked it, and show it all the same.
+    if (name === 'firefox') expect(await colour(1)).not.toBe('rgb(255, 0, 0)');
+    else await colour(1);
+    expect(errors).toHaveLength(1);
+    expect(await colour(2)).toBe('rgb(255, 0, 0)');
+    expect(errors).toEqual([expect.stringMatching(/style/)]);
+    errors = [];
   });
 
   it('is used with the keyboard, before its code', async () => {

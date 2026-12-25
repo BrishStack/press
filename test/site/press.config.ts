@@ -2,6 +2,7 @@ import type { Config } from '../../src/index.js';
 
 export default {
   title: 'Tea',
+  site: 'https://tea.example',
   base: '/tea-shop',
   sources: [
     { from: 'guide', at: '/', edit: 'https://github.com/me/tea-shop/edit/main/guide/:path' },
@@ -17,5 +18,6 @@ export default {
     bn: { name: 'বাংলা', from: 'bn' },
     ar: { name: 'العربية', from: 'ar', texts: { onThisPage: 'في هذه الصفحة' } },
   },
+  picture: { from: 'tea/docs/leaf.png', text: { en: 'A green leaf', bn: 'একটি সবুজ পাতা' } },
   moved: { '/cups': '/start/cups#small-cups', '/shop': 'https://shop.example/' },
 } satisfies Config;

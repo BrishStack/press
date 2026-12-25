@@ -10,14 +10,16 @@ import { type Bundle, bundle, idOf } from '../live/bundle.js';
 import { type Example, findExamples, packagePlaces } from '../live/examples.js';
 import { createColours } from '../markdown/colours.js';
 import { render, type Shown } from '../markdown/index.js';
+import { escapeText } from '../markdown/write.js';
 import { findPages, type Page } from '../pages/find.js';
 import { type Answer, createLinks } from '../pages/links.js';
 import { createSite, firstPages } from '../pages/site.js';
 import { makeIndex } from '../search/make.js';
 import { type Texts, textsFor } from '../theme/texts.js';
 import type { View } from '../theme/view.js';
-import { drawBody, drawFrame, drawMoved, drawPage, LIVE, PLAIN, START_HASH } from './document.js';
+import { drawBody, drawFrame, drawMoved, drawPage, LIVE, PLAIN, policyFor } from './document.js';
 import { drawScript } from './script.js';
+import { createShare } from './share.js';
 import { drawStyle, findClasses } from './style.js';
 import { checkPaths, type Files, openOutput, writeFiles } from './write.js';
 
@@ -79,6 +81,7 @@ interface Drawn {
   texts: Texts;
   asked: { kind: 'link' | 'picture' | 'example'; about: string; answer: string }[];
   html: string;
+  markdown: string;
 }
 
 export interface Site {
@@ -90,9 +93,9 @@ export interface Site {
 
 /**
  * Gets ready to draw the site of these settings, as often as asked. A guide is read again each time, but its Markdown
- * is only drawn again when its text, or the answer to one of its links, is another one. `out` is not read,
- * and `onOutside` hears of the files outside the sources that guides link to. `check` is for all that `bspress check`
- * looks at, TypeScript included.
+ * is only drawn again when its text, or the answer to one of its links, is another one. The page around it is only drawn
+ * again when something in it is. `out` is not read, and `onOutside` hears of the files outside the sources that guides
+ * link to. `check` is for all that `bspress check` looks at, TypeScript included.
  */
 export async function createDrawing(
   settings: Settings,
@@ -103,6 +106,8 @@ export async function createDrawing(
   // Keeps the colours of code that is gone, which no page uses: `build` draws only once.
   const colours = await createColours();
   const before = new Map<string, Drawn>();
+  /** The page around each guide, as it was last drawn. */
+  const bodies = new Map<string, { key: string; body: string; classes: Set<string> }>();
   const typescript = check ? findTypeScript(packagePlaces(settings)) : undefined;
 
   const timeOf = (file: string) => statSync(file, { throwIfNoEntry: false })?.mtimeMs;
@@ -179,18 +184,20 @@ export async function createDrawing(
     if (!pages.length)
       fail(`there is no guide in ${settings.sources.map(({ from }) => relative(folder, from) || '.').join(', ')}`);
     const { address, pictures, ...links } = createLinks(settings, pages, out, onOutside);
-    const live = await runExamples(pages);
+    const guides = pages.filter(({ original }) => !original);
+    const live = await runExamples(guides);
     problems.push(...live.problems);
     if (check)
-      for (const { file, advice } of pages)
+      for (const { file, advice } of guides)
         for (const [line, message] of advice) problems.push({ file: relative(folder, file), line, message });
     const find = {
       ...links,
       example: (page: Page, line: string): Answer & Partial<Shown> =>
-        live.shown.get(page)?.get(Number(line)) ?? { src: '', checked: '' },
+        live.shown.get(page.original ?? page)?.get(Number(line)) ?? { src: '', checked: '' },
     };
     const files: Files = new Map(live.files);
     const site = createSite(settings, pages);
+    const share = createShare(settings, pages);
     const box = await drawScript('box');
     const searches = new Map<string, string>();
     /** The file that the pages of a language search with, once one of them asks for it. */
@@ -206,23 +213,32 @@ export async function createDrawing(
       return path;
     };
     const classes = new Set<string>();
-    const add = (path: string, view: View, isLive = false) => {
-      const body = drawBody(view);
-      // Only the classes of the theme: those in a guide have rules of their own.
-      findClasses(body.replace(view.html, ''), classes);
-      files.set(path, { text: drawPage(view, settings.base, body, isLive, searchOf(view.language)) });
+    const add = (file: string, view: View, head: string[], isLive = false) => {
+      const key = createHash('sha1').update(JSON.stringify(view)).digest('hex');
+      let last = bodies.get(file);
+      if (last?.key !== key) {
+        const body = drawBody(view);
+        last = { key, body, classes: new Set() };
+        // Only the classes of the theme: those in a guide have rules of their own.
+        findClasses(body.replace(view.html, ''), last.classes);
+        bodies.set(file, last);
+      }
+      const { body } = last;
+      for (const each of last.classes) classes.add(each);
+      files.set(file, { text: drawPage(view, settings.base, body, isLive, searchOf(view.language), head) });
     };
 
-    /** The HTML of a guide: that of the last time, when nothing in it can be different. */
-    async function drawGuide(page: Page): Promise<string> {
-      const { texts } = settings.languages.find(({ code }) => code === page.language)!;
+    /** What becomes of a guide: that of the last time, when nothing in it can be different. */
+    async function drawGuide(page: Page): Promise<Pick<Drawn, 'html' | 'markdown'>> {
+      const { language } = page.original ?? page;
+      const { texts } = settings.languages.find(({ code }) => code === language)!;
       const last = before.get(page.path);
       if (
         last?.text === page.text &&
         last.texts === texts &&
         last.asked.every(({ kind, about, answer }) => JSON.stringify(find[kind](page, about)) === answer)
       )
-        return last.html;
+        return last;
       const known = problems.length;
       const problem = (line: number, message: string) =>
         problems.push({ file: relative(folder, page.file), line, message });
@@ -240,21 +256,31 @@ export async function createDrawing(
         return answer as Shown;
       };
       const options = { colours, texts, link: ask('link'), picture: ask('picture'), example, problem };
-      const { html } = await render(page.text, options);
+      const drawn = await render(page.text, options);
       // One with a problem is drawn again, to tell it again.
-      if (problems.length === known) before.set(page.path, { text: page.text, texts, asked, html });
-      return html;
+      if (problems.length === known) before.set(page.path, { text: page.text, texts, asked, ...drawn });
+      return drawn;
     }
 
     for (const page of pages) {
-      const html = await drawGuide(page);
+      const { html, markdown } = await drawGuide(page);
       // A page always has a first heading.
-      const heading = page.headings.some(({ level }) => level === 1) ? '' : `<h1>${escapeHtml(page.title)}</h1>\n`;
-      add(toFile(page.path), site.guide(page, heading + html), live.shown.has(page));
+      const hasHeading = page.headings.some(({ level }) => level === 1);
+      const view = site.guide(page, (hasHeading ? '' : `<h1>${escapeHtml(page.title)}</h1>\n`) + html);
+      const file = toFile(page.path);
+      add(file, view, share.head(view, page.path, page), live.shown.has(page.original ?? page));
+      if (!page.original)
+        files.set(file.replace(/html$/, 'md'), {
+          text: (hasHeading ? '' : `# ${escapeText(page.title)}\n\n`) + markdown,
+        });
     }
     problems.push(...addMoved(settings, pages, address, files), ...checkNav(settings, address));
-    for (const [path, view] of site.homes()) add(toFile(path), view);
-    add('404.html', site.missing());
+    for (const [path, view] of site.homes()) add(toFile(path), view, share.head(view, path));
+    add('404.html', site.missing(), []);
+    files.set('llms.txt', { text: share.list(site.contents()) });
+    const sitemap = share.sitemap();
+    if (sitemap) files.set('sitemap.xml', { text: sitemap });
+    if (share.picture) files.set(...share.picture);
     const theme = settings.theme && {
       name: relative(folder, settings.theme),
       text: readFileSync(settings.theme, 'utf8'),
@@ -272,14 +298,14 @@ export async function createDrawing(
     }
     for (const [path, file] of pictures) files.set(decode(path.slice(1)), { copy: file });
     checkPaths(files);
-    return { pages: pages.length, examples: live.checked.length, files };
+    return { pages: guides.length, examples: live.checked.length, files };
   };
 }
 
 export interface Built {
   pages: number;
-  /** What a Content Security Policy needs for the one script that stands in every page: `'sha256-…'`. */
-  scriptHash: string;
+  /** A Content Security Policy that the site works under. */
+  policy: string;
 }
 
 /** Builds the site of a folder. Nothing is written when there is a problem. */
@@ -289,7 +315,7 @@ export async function build(folder: string, out = 'dist', { check = false } = {}
   const draw = await createDrawing(settings, output.folder, { check });
   const { pages, files } = await draw();
   writeFiles(output, files);
-  return { pages, scriptHash: START_HASH };
+  return { pages, policy: policyFor(settings.base) };
 }
 
 /** Looks for everything that is wrong in the guides of a folder, and writes nothing. */

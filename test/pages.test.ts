@@ -107,7 +107,8 @@ describe('pages', () => {
       languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } },
     });
     expect(problems).toEqual([]);
-    expect(paths).toEqual(['/ui/a/', '/c/', '/b/', '/', '/a/', '/bn/b/', '/bn/a/']);
+    const bangla = ['/bn/ui/a/', '/bn/c/', '/bn/b/', '/bn/', '/bn/a/'];
+    expect(paths).toEqual(['/ui/a/', '/c/', '/b/', '/', '/a/', ...bangla]);
   });
 
   it('must be there when the settings name them', async () => {
@@ -128,12 +129,38 @@ describe('pages', () => {
         languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' }, ar: { name: 'العربية', from: 'ar' } },
       },
     );
-    expect(pages.map(({ path, language }) => [path, language])).toEqual([
-      ['/ui/a/', 'en'],
-      ['/ui/bnx/a/', 'en'],
-      ['/bn/ui/a/', 'bn'],
-      ['/ar/b/', 'ar'],
+    // The third is there in each language: its own, or what it stands in for.
+    expect(pages.map(({ path, language, original }) => [path, language, original?.path])).toEqual([
+      ['/ui/a/', 'en', undefined],
+      ['/ui/bnx/a/', 'en', undefined],
+      ['/bn/ui/a/', 'bn', undefined],
+      ['/bn/ui/bnx/a/', 'bn', '/ui/bnx/a/'],
+      ['/ar/ui/a/', 'ar', '/ui/a/'],
+      ['/ar/ui/bnx/a/', 'ar', '/ui/bnx/a/'],
+      ['/ar/b/', 'ar', undefined],
     ]);
+  });
+
+  it('must have the same capitals in every language', async () => {
+    const languages = {
+      ...{ en: { name: 'English' }, 'pt-BR': { name: 'Português', from: 'pt' }, bn: { name: 'বাংলা', from: 'bn' } },
+    };
+    const files = { 'docs/Select.md': '', 'docs/pt/select.md': '', 'docs/bn/Select.md': '', 'docs/bn/x.md': '' };
+    const { paths, problems } = await find({ ...files, 'docs/pt/X.md': '' }, { languages });
+    expect(problems).toEqual([
+      {
+        file: 'docs/pt/select.md',
+        message: 'is no translation of docs/Select.md, since their names differ in capitals',
+      },
+      { file: 'docs/bn/x.md', message: 'is no translation of docs/pt/X.md, since their names differ in capitals' },
+    ]);
+    expect(paths).toHaveLength(5);
+  });
+
+  it('that share an address are told once, not again for each language', async () => {
+    const languages = { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } };
+    const files = { 'docs/a.md': '', 'docs/a/index.md': '', 'docs/bn/x.md': '' };
+    expect((await find(files, { languages })).problems).toHaveLength(1);
   });
 
   it.each([

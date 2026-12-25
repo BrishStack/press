@@ -33,6 +33,8 @@ export const english = {
   searchClose: 'Esc to close',
   /** The button for those who have no such keys. */
   close: 'Close',
+  /** Stands above a guide that is shown in the first language of the site. */
+  untranslated: 'This guide is not translated yet. You see the original.',
   copy: 'Copy',
   copied: 'Copied',
   notCopied: 'It could not be copied. It is selected now.',
@@ -90,6 +92,7 @@ const bangla: Texts = {
   searchOpen: 'Enter চেপে খুলুন',
   searchClose: 'Esc চেপে বন্ধ করুন',
   close: 'বন্ধ করুন',
+  untranslated: 'এই গাইডটি এখনো অনুবাদ করা হয়নি। মূল লেখাটি দেখানো হচ্ছে।',
   copy: 'কপি',
   copied: 'কপি হয়েছে',
   notCopied: 'কপি করা যায়নি। লেখাটি এখন নির্বাচিত।',
@@ -113,6 +116,14 @@ const bangla: Texts = {
   toHome: 'প্রথম পাতায় যান',
   moved: 'এই পাতার ঠিকানা বদলেছে',
 };
+
+const RIGHT_TO_LEFT = ['Arab', 'Hebr', 'Thaa', 'Syrc', 'Nkoo', 'Adlm', 'Rohg', 'Mand', 'Samr'];
+
+/** How a language is written. Only Latin letters may move closer: others join. */
+export function writingOf(language: string): { direction: 'rtl' | 'ltr'; isLatin: boolean } {
+  const { script = '' } = new Intl.Locale(language).maximize();
+  return { direction: RIGHT_TO_LEFT.includes(script) ? 'rtl' : 'ltr', isLatin: script === 'Latn' };
+}
 
 const known: Record<string, Texts> = { en: english, bn: bangla };
 

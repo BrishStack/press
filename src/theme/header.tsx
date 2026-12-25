@@ -33,7 +33,14 @@ const Languages = (view: View): Renderable => (
         <For each={view.languages}>
           {(each) => (
             <li>
-              <a class="row" href={each.href} hreflang={each.code} lang={each.code} aria-current={each.current}>
+              <a
+                class="row"
+                href={each.href}
+                hreflang={each.code}
+                lang={each.code}
+                aria-current={each.current}
+                data-same={each.sameSections ? '' : undefined}
+              >
                 {each.text}
               </a>
             </li>

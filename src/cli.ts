@@ -74,9 +74,9 @@ export async function runCli(args: string[], { cwd, print, error }: Context): Pr
       return 0;
     }
     if (command === 'build') {
-      const { pages, scriptHash } = await build(cwd, out, { check: values.check ?? false });
+      const { pages, policy } = await build(cwd, out, { check: values.check ?? false });
       print(`Built ${count(pages, 'page')} in ${out} (${seconds()} s)`);
-      print(`For a Content Security Policy: script-src 'self' ${scriptHash}`);
+      print(`For a strict server: Content-Security-Policy: ${policy}`);
       return 0;
     }
     const server =

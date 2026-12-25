@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<url>
+<loc>https://tea.example/tea-shop/start/water/</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://tea.example/tea-shop/start/water/"/>
+<xhtml:link rel="alternate" hreflang="bn" href="https://tea.example/tea-shop/bn/start/water/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://tea.example/tea-shop/start/water/"/>
+</url>
+<url>
+<loc>https://tea.example/tea-shop/bn/start/water/</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://tea.example/tea-shop/start/water/"/>
+<xhtml:link rel="alternate" hreflang="bn" href="https://tea.example/tea-shop/bn/start/water/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://tea.example/tea-shop/start/water/"/>
+</url>
+<url>
+<loc>https://tea.example/tea-shop/start/cups/</loc>
+</url>
+<url>
+<loc>https://tea.example/tea-shop/start/everything/</loc>
+</url>
+<url>
+<loc>https://tea.example/tea-shop/start/live/</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://tea.example/tea-shop/start/live/"/>
+<xhtml:link rel="alternate" hreflang="bn" href="https://tea.example/tea-shop/bn/start/live/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://tea.example/tea-shop/start/live/"/>
+</url>
+<url>
+<loc>https://tea.example/tea-shop/bn/start/live/</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://tea.example/tea-shop/start/live/"/>
+<xhtml:link rel="alternate" hreflang="bn" href="https://tea.example/tea-shop/bn/start/live/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://tea.example/tea-shop/start/live/"/>
+</url>
+<url>
+<loc>https://tea.example/tea-shop/</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://tea.example/tea-shop/"/>
+<xhtml:link rel="alternate" hreflang="bn" href="https://tea.example/tea-shop/bn/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://tea.example/tea-shop/ar/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://tea.example/tea-shop/"/>
+</url>
+<url>
+<loc>https://tea.example/tea-shop/bn/</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://tea.example/tea-shop/"/>
+<xhtml:link rel="alternate" hreflang="bn" href="https://tea.example/tea-shop/bn/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://tea.example/tea-shop/ar/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://tea.example/tea-shop/"/>
+</url>
+<url>
+<loc>https://tea.example/tea-shop/ar/</loc>
+<xhtml:link rel="alternate" hreflang="en" href="https://tea.example/tea-shop/"/>
+<xhtml:link rel="alternate" hreflang="bn" href="https://tea.example/tea-shop/bn/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://tea.example/tea-shop/ar/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://tea.example/tea-shop/"/>
+</url>
+<url>
+<loc>https://tea.example/tea-shop/start/</loc>
+</url>
+<url>
+<loc>https://tea.example/tea-shop/tea/leaf/</loc>
+</url>
+</urlset>

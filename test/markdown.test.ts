@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createColours } from '../src/markdown/colours.js';
 import { read, render } from '../src/markdown/index.js';
@@ -382,5 +383,92 @@ five</code></pre>
   ])('says what is wrong with %s', async (words, message) => {
     expect((await draw(`A\n\n\`\`\`sh live\n\`\`\``)).problems).toEqual(['3 "live" works with tsx, ts, jsx and js']);
     expect((await draw(`A\n\n\`\`\`ts ${words}\na\nb\n\`\`\``)).problems[0]).toContain(message);
+  });
+});
+
+describe('the text of a page, written again', () => {
+  const own = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  it.each([
+    ['a guide with everything', own('site/guide/start/everything.md')],
+    ['the settings', own('../docs/settings.md')],
+    ['the start', own('../docs/getting-started.md')],
+    [
+      'signs that mean something',
+      String.raw`\# a \* b* \_c_ 2 * 3 * 4 snake_case \[x\](y) \!\[z] &amp;lt; \<b> 1\. a\
+b \`c\` ~~d~~ a|b
+
+1\. no list
+
+\- none
+
+\[ ] no task
+
+\[^1]: no footnote
+
+\`\` a \` b \`\` and \`\`\` \`\` \`\`\`
+
+[a \] b](<x y.md> "it's \"so\"") ![c [d] e](f(g).png)
+
+Two lines  
+of it
+
+Underlined
+===
+
+- a
+
+  - b
+    > c
+    > - d
+
+- e
+
+* another
+
+1. x
+2) y
+
+| a \| b | c |
+| :-: | --- |
+| \`d\` | |
+
+    code, moved in
+
+~~~~js
+\`\`\`
+~~~~`.replaceAll('\\`', '`'),
+    ],
+  ])('gives the same page: %s', async (_, text) => {
+    const first = await draw(text);
+    const again = await draw(first.markdown);
+    expect(again.html).toBe(first.html);
+    expect(again.markdown).toBe(first.markdown);
+  });
+
+  it.each([
+    ['a star that starts a line', '\\* Prices\n\\* without tax\n\n- \\* a\n\nb\n<!-- x --> 1\\. c'],
+    ['a link after a comment', '<!-- note --> [l](/a)\n\n- <!-- c --> [l](m)\n\n> [!NOTE]\n>  [l](m)'],
+    ['a list after another', '- a\n\n<!-- x -->\n\n- b\n\n<!-- x -->\n\n- c\n\n1. d\n\n<!-- x -->\n\n1. e'],
+    ['many backticks in code that is moved in', '    a\n    ````\n    `````\n    b'],
+    ['signs of a code block in one that is moved in', ' ```\n    ```\n'],
+    ['a list item that only has a comment', '- a\n  - <!-- x -->\n  - b\n\n1. c\n   1. <!-- x -->'],
+    ['a footnote before a colon', '[^1]:\n> b\n[^1]: c'],
+    ['a list with a line in it', '* ---\n- ---\n\n> ---'],
+    ['words with only a comment between them', '**a**<!-- -->**b** `c`<!-- -->`d` ~~e~~<!-- -->~~f~~ *g*<!-- -->**h**'],
+    ['an underlined heading of several lines', 'a\\\n*b*\n\\# c\n===\n\n\\[d]: e\nf\n---\n\n- g\n  h\n  ---'],
+  ])('keeps %s', async (_, text) => {
+    const first = await draw(text);
+    // Spaces at the start of a line are not shown.
+    const shown = (html: string) => html.replace(/(>|\n) +/g, '$1');
+    expect(shown((await draw(first.markdown)).html)).toBe(shown(first.html));
+  });
+
+  it('keeps an underlined heading with a | from being a table', async () => {
+    expect((await draw('a\n|\n-')).markdown).toBe('## a |\n');
+  });
+
+  it('keeps a link after a space that never breaks, which nobody sees there', async () => {
+    expect((await draw('&nbsp;[l](m)')).markdown).toBe('[l](m)\n');
+    expect((await draw('&nbsp;\\[ ] a')).markdown).toBe('\\[ ] a\n');
   });
 });

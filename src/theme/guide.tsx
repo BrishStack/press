@@ -1,4 +1,5 @@
 import { For, type Renderable, Show } from '@brishstack/js';
+import { Name } from './name.js';
 import type { PageLink, View } from './view.js';
 
 /** The headings of the page, and where to change it. */
@@ -16,7 +17,10 @@ export const OnThisPage = (view: View): Renderable => {
                   {(heading) => (
                     <li class={heading.level === 3 ? 'ps-3' : undefined}>
                       <a class="nav block py-1" href={`#${encodeURIComponent(heading.id)}`}>
-                        {heading.text}
+                        <Name
+                          text={heading.text}
+                          language={view.textLanguage === view.language ? undefined : view.textLanguage}
+                        />
                       </a>
                     </li>
                   )}
@@ -43,7 +47,9 @@ const Neighbour = (props: { link: PageLink | undefined; label: string; rel: 'pre
     {(link) => (
       <a class={`neighbour ${props.rel === 'next' ? 'ms-auto text-end' : ''}`} rel={props.rel} href={link().href}>
         <span class="block text-sm text-quiet">{props.label}</span>
-        <span class="font-semibold">{link().text}</span>
+        <span class="font-semibold">
+          <Name {...link()} />
+        </span>
       </a>
     )}
   </Show>

@@ -4,6 +4,7 @@ import { Header, type Part, type Parts, type View } from '@brishstack/press/them
 defineConfig({});
 const config: Config = defineConfig({
   title: 'Tea',
+  site: 'https://tea.example',
   base: '/tea',
   sources: [{ from: 'guide', at: '/', edit: 'https://github.com/a/b/edit/main/guide/:path' }],
   side: { '/': [{ text: 'Start', pages: ['first'] }] },
@@ -14,6 +15,7 @@ const config: Config = defineConfig({
   moved: { '/old': '/new' },
   nav: [{ text: { en: 'Guide', bn: 'গাইড' }, to: '/guide' }],
   theme: './theme.css',
+  picture: { from: './share.png', text: { en: 'A cup', bn: 'কাপ' } },
   parts: { Header: (view) => [Header(view), view.texts.next] },
 });
 // @ts-expect-error a list, not a folder
@@ -22,6 +24,8 @@ defineConfig({ sources: 'docs' });
 defineConfig({ sourcs: [] });
 // @ts-expect-error `at` is missing
 defineConfig({ sources: [{ from: 'docs' }] });
+// @ts-expect-error what the picture shows is missing
+defineConfig({ picture: { from: './share.png' } });
 // @ts-expect-error no such part
 defineConfig({ parts: { Heder: () => '' } });
 // @ts-expect-error no such text

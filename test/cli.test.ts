@@ -27,7 +27,9 @@ describe('bspress', () => {
     const root = folder({ 'docs/index.md': '# A' });
     expect(await run(root, 'build')).toEqual({
       code: 0,
-      text: expect.stringMatching(/^Built 1 page in dist \(\d+\.\d s\)\n.* script-src 'self' 'sha256-[\w+/]{43}='$/),
+      text: expect.stringMatching(
+        /^Built 1 page in dist \(\d+\.\d s\)\n.*: default-src 'self'; script-src 'self'( 'sha256-[\w+/]{43}='){2}$/,
+      ),
     });
     expect(await run(root, 'build', '--out', 'site')).toMatchObject({ code: 0 });
     expect(existsSync(join(root, 'site/index.html'))).toBe(true);

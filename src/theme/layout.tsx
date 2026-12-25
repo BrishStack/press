@@ -1,6 +1,8 @@
 import { type Renderable, Show } from '@brishstack/js';
 import { close, copy, search } from '@brishstack/icons/set';
+import { Guide } from './home.js';
 import { Icon } from './icon.js';
+import { writingOf } from './texts.js';
 import type { View } from './view.js';
 
 /** The id of the text. No heading can have one with a `:`. */
@@ -61,6 +63,7 @@ const Search = ({ texts }: View): Renderable => (
 export const Layout = (view: View): Renderable => {
   const { Header, Side, OnThisPage, Pager, Home, Missing } = view.parts;
   const guide = view.kind === 'guide';
+  const isOther = view.textLanguage !== view.language;
   return (
     <>
       <a class="press-skip btn btn-primary" href={`#${TEXT}`}>
@@ -76,8 +79,15 @@ export const Layout = (view: View): Renderable => {
       >
         <Side {...view} />
         <main id={TEXT} tabindex="-1" class="min-w-0 px-4.5 pt-5.5 pb-8 outline-none lg:px-0 lg:pt-8 lg:pb-12">
+          <Show when={isOther}>
+            <div class="guide">
+              <p class="note mt-0" role="note">
+                {view.texts.untranslated}
+              </p>
+            </div>
+          </Show>
           <Show when={guide}>
-            <div class="guide" innerHTML={view.html} />
+            <Guide {...view} />
             <Pager {...view} />
           </Show>
           <Show when={view.kind === 'home'}>
@@ -94,7 +104,12 @@ export const Layout = (view: View): Renderable => {
       <p class="sr-only" role="status" data-said />
       <Search {...view} />
       <template data-copy data-copied={view.texts.copied} data-not-copied={view.texts.notCopied}>
-        <button type="button" class="copy">
+        <button
+          type="button"
+          class="copy"
+          lang={isOther ? view.language : undefined}
+          dir={isOther ? writingOf(view.language).direction : undefined}
+        >
           <Icon of={copy} />
           <span>{view.texts.copy}</span>
         </button>

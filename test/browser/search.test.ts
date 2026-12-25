@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vi
 import { build } from '../../src/build/index.js';
 import type { Config } from '../../src/index.js';
 import { folder, settings } from '../folder.js';
-import { serve } from '../serve.js';
+import { isError, serve } from '../serve.js';
 
 const name = inject('browser');
 const TAB = name === 'webkit' ? 'Alt+Tab' : 'Tab';
@@ -52,8 +52,7 @@ async function open(path = '', { files = FILES, prepare, ...options }: Options =
   const root = folder({ 'press.config.js': settings({ base: '/tea/', ...languages }), ...files });
   // For what the settings import.
   symlinkSync(fileURLToPath(new URL('../../node_modules', import.meta.url)), join(root, 'node_modules'));
-  const { scriptHash } = await build(root);
-  const policy = `default-src 'none'; script-src 'self' ${scriptHash}; style-src 'self'; img-src 'self'`;
+  const { policy } = await build(root);
   site = await serve(join(root, 'dist'), '/tea/', { policy });
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
@@ -62,7 +61,7 @@ async function open(path = '', { files = FILES, prepare, ...options }: Options =
   });
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(String(error)));
-  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  page.on('console', (message) => isError(message) && errors.push(message.text()));
   await prepare?.(page);
   await page.goto(site.url + path);
   return page;
@@ -90,6 +89,29 @@ async function accessible(page: Page, where: string) {
   });
   expect(violations, where).toEqual([]);
 }
+
+it('finds a guide that is not translated, in its own language', async () => {
+  const page = await open('bn/');
+  await page.keyboard.press('/');
+  await page.keyboard.type('pot');
+  await expect.poll(() => hits(page).count()).toBe(1);
+  expect(
+    await hits(page)
+      .first()
+      .evaluate((el) => el.closest('[lang]')!.getAttribute('lang')),
+  ).toBe('en');
+  await accessible(page, 'the results');
+  await page.keyboard.press('Enter');
+  await page.waitForURL('**/tea/bn/cups/#large-cups');
+  await page.keyboard.press('/');
+  await field(page).fill('চা');
+  await expect.poll(() => hits(page).count()).toBeGreaterThan(0);
+  expect(
+    await hits(page)
+      .first()
+      .evaluate((el) => el.closest('[lang]')!.getAttribute('lang')),
+  ).toBe('bn');
+});
 
 describe('the keyboard', () => {
   it('opens it with /, and goes to a section of another page and back', async () => {

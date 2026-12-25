@@ -28,7 +28,8 @@ const files = (root: string) =>
     .map((entry) =>
       join(entry.parentPath, entry.name)
         .slice(root.length + 1)
-        .replace(/(assets\/search-\w+)-\w+/, '$1'),
+        .replace(/(assets\/search-\w+)-\w+/, '$1')
+        .replace(/(assets\/share)-\w+/, '$1-…'),
     )
     .sort();
 const page = (root: string, file: string) => readFileSync(join(root, 'dist', file), 'utf8');
@@ -39,11 +40,13 @@ describe('the sample site', () => {
     const out = join(folder(), 'out');
     await build(site, out);
     // The style and the script are small on purpose, and nobody can read them.
-    const isPage = (file: string) => /^\.bspress$|\.html$/.test(file);
+    const isPage = (file: string) => /^\.bspress$|\.(?:html|md|txt|xml)$/.test(file);
+    // The Arabic pages that nobody translated are as the Bangla ones.
+    const isRead = (file: string) => isPage(file) && !isLive(file) && !/^ar\/[st]/.test(file);
     const isLive = (file: string) => file.startsWith('assets/live/');
     const made = files(out);
     // Each tag of the theme on a line of its own, so that a change can be read.
-    for (const file of made.filter((each) => isPage(each) && !isLive(each)))
+    for (const file of made.filter(isRead))
       await expect(
         readFileSync(join(out, file), 'utf8')
           .replaceAll('><', '>\n<')
@@ -51,11 +54,11 @@ describe('the sample site', () => {
           .replace(/ {2}"assets\/(?:live\/|search-).*\n/g, '')
           .replace(/(assets\/(?:live\/example|search-\w+)-)[\w-]+/g, '$1…'),
       ).toMatchFileSnapshot(`site/expected/${file}`);
-    expect(made.filter((each) => isPage(each) && !isLive(each))).toEqual(files(join(site, 'expected')));
+    expect(made.filter(isRead)).toEqual(files(join(site, 'expected')));
     expect(made.filter((file) => !isPage(file) && !isLive(file))).toEqual([
       ...['assets/live.css', 'assets/live.js', 'assets/press.css', 'assets/press.js'],
       ...['ar', 'bn', 'en'].map((name) => `assets/search-${name}.js`),
-      'tea/leaf.png',
+      ...['assets/share-….png', 'tea/leaf.png'],
     ]);
   });
 });
@@ -81,8 +84,8 @@ describe('a page', () => {
       'press.config.js': settings({ languages: { bn: { name: 'বাংলা' }, ar: { name: 'العربية', from: 'ar' } } }),
     });
     await build(root);
-    expect(page(root, 'index.html')).toContain('<html lang="bn" dir="ltr">');
-    expect(page(root, 'ar/index.html')).toContain('<html lang="ar" dir="rtl">');
+    expect(page(root, 'index.html')).toContain('<html lang="bn" dir="ltr" data-spaced>');
+    expect(page(root, 'ar/index.html')).toContain('<html lang="ar" dir="rtl" data-spaced>');
   });
 
   it('is made from an empty guide, and from one with Windows line ends', async () => {
@@ -130,8 +133,10 @@ describe('the search', () => {
         ],
       ],
     ];
-    expect((await words(root, 'bn/a b/index.html')).data).toEqual(bangla);
-    expect((await words(root, 'bn/index.html')).data).toEqual(bangla);
+    // Also the one that nobody has translated.
+    const all = [['Tea', '/x/bn/', [['', '', '</script> {x}', '']], 'en'], ...bangla];
+    expect((await words(root, 'bn/a b/index.html')).data).toEqual(all);
+    expect((await words(root, 'bn/index.html')).data).toEqual(all);
     expect((await words(root, '404.html')).path).toMatch(/^assets\/search-en-/);
     // No guide is in German, so no page asks for it.
     expect(files(join(root, 'dist')).filter((file) => file.includes('-de'))).toEqual([]);
@@ -226,6 +231,19 @@ describe('addresses that moved', () => {
     await expect(build(site(moved as Record<string, string>))).rejects.toThrow(message);
   });
 
+  it('say so in the words of the page that they lead to', async () => {
+    const root = folder({
+      'docs/a.md': '',
+      'docs/bn/a.md': '',
+      'press.config.js': settings({
+        languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn', texts: { moved: 'Gone to' } } },
+        moved: { '/old': '/bn/a' },
+      }),
+    });
+    await build(root);
+    expect(page(root, 'old/index.html')).toContain('<h1>Gone to</h1>');
+  });
+
   it('cannot take the place of a first page that press makes', async () => {
     const root = folder({
       'docs/a.md': '',
@@ -242,7 +260,8 @@ describe('addresses that moved', () => {
 describe('the output folder', () => {
   const guides = { 'docs/index.md': '# A', 'docs/b.md': '# B', 'docs/p.png': png(1, 1) };
   const scripts = ['assets/press.js', 'assets/search-en.js'];
-  const made = ['.bspress', '404.html', 'assets/press.css', ...scripts, 'index.html'];
+  const made = ['.bspress', '404.html', 'assets/press.css', ...scripts, 'index.html', 'index.md', 'llms.txt'];
+  const b = ['b/index.html', 'b/index.md'];
 
   it('loses only what an earlier build made', async () => {
     const root = folder({ ...guides, 'docs/c/d.md': '# D', 'docs/index.md': '# A\n\n![p](p.png)' });
@@ -269,7 +288,7 @@ describe('the output folder', () => {
     writeFileSync(join(root, 'docs/public/new.md'), '# New');
     writeFileSync(join(root, 'docs/public/new.png'), png(1, 1));
     expect(await build(root, 'docs/public')).toMatchObject({ pages: 2 });
-    expect(files(join(root, 'docs/public'))).toEqual([...made, 'b/index.html', 'new.md', 'new.png'].sort());
+    expect(files(join(root, 'docs/public'))).toEqual([...made, ...b, 'new.md', 'new.png'].sort());
     writeFileSync(join(root, 'docs/index.md'), '![x](public/new.png)');
     await expect(build(root, 'docs/public')).rejects.toThrow(
       'docs/index.md:1 "public/new.png" is in the output folder',
@@ -310,7 +329,7 @@ describe('the output folder', () => {
     renameSync(join(root, 'docs/Two.md'), join(root, 'docs/two.md'));
     writeFileSync(join(root, 'docs/index.md'), '![p](p.png)');
     await build(root);
-    expect(files(join(root, 'dist'))).toEqual([...made, 'p.png', 'two/index.html'].sort());
+    expect(files(join(root, 'dist'))).toEqual([...made, 'p.png', 'two/index.html', 'two/index.md'].sort());
   });
 
   it('does not trust its list', async () => {
@@ -332,7 +351,8 @@ describe('the output folder', () => {
     writeFileSync(join(root, 'dist/.bspress'), JSON.stringify({ files: list }));
     // The pages of the first build are not on that list, so they are in the way.
     await expect(build(root)).rejects.toThrow('is in the way of');
-    for (const name of ['404.html', 'index.html', 'b', 'assets']) rmSync(join(root, 'dist', name), { recursive: true });
+    for (const name of ['404.html', 'index.html', 'index.md', 'llms.txt', 'b', 'assets'])
+      rmSync(join(root, 'dist', name), { recursive: true });
     await build(root);
     for (const name of ['outside.txt', 'other/y.txt', 'dist/.git/HEAD'])
       expect(existsSync(join(root, name)), name).toBe(true);
@@ -347,7 +367,7 @@ describe('the output folder', () => {
     ]);
     expect(() => writeFiles(output, some)).toThrow('ENOENT');
     await build(root);
-    expect(files(join(root, 'dist'))).toEqual([...made, 'b/index.html'].sort());
+    expect(files(join(root, 'dist'))).toEqual([...made, ...b].sort());
   });
 
   it('is left alone when press did not make it', async () => {
@@ -433,7 +453,7 @@ describe('the output folder', () => {
   it('gets the pictures, and nothing else from the guides', async () => {
     const root = folder({ ...guides, 'docs/secret.txt': 'x', 'docs/index.md': '# A\n\n![one](p.png "T")' });
     await build(root, 'out/site');
-    expect(files(join(root, 'out/site'))).toEqual([...made, 'b/index.html', 'p.png'].sort());
+    expect(files(join(root, 'out/site'))).toEqual([...made, ...b, 'p.png'].sort());
     expect(readFileSync(join(root, 'out/site/index.html'), 'utf8')).toContain(
       '<img src="/p.png" alt="one" title="T" width="1" height="1">',
     );

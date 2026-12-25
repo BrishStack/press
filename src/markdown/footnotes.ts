@@ -95,10 +95,10 @@ export function placeFootnotes(tokens: Token[]): Token[] {
     const last = text.at(-1)?.type === 'paragraph_close' ? text.at(-2)?.children : undefined;
     last?.push(html('html_inline', ' '), back);
     // One by one: a very long footnote has more parts than a call can take.
-    main.push(html('html_block', `<li id="fn:${at + 1}">\n`));
+    main.push(Object.assign(html('html_block', `<li id="fn:${at + 1}">\n`), { meta: { footnote: at + 1 } }));
     for (const token of text) main.push(token);
     if (!last) main.push(back, html('html_block', '\n'));
-    main.push(html('html_block', '</li>\n'));
+    main.push(Object.assign(html('html_block', '</li>\n'), { meta: { footnote: 0 } }));
   }
   main.push(html('html_block', '</ol>\n</section>\n'));
   return main;

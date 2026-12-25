@@ -19,14 +19,26 @@ export default defineConfig({
 | Setting | Does | Default |
 | --- | --- | --- |
 | `title` | the name of the site, after the title of each page | none |
+| `site` | [where the site will be](#site), such as `https://docs.example.com` | none |
 | `base` | the address the site is served under, such as `/docs` | `/` |
 | `sources` | [the folders with guides](#sources) | `docs` at `/` |
 | `side` | [the order of the pages](#side) | by name |
 | `languages` | [the languages](#languages) | English |
 | `moved` | [old addresses](#moved) | none |
 | `nav` | [the links at the top](#nav) | none |
+| `picture` | [the picture for other sites](#picture) | none |
 | `theme` | [colours, corners and fonts](#theme) | black and white |
 | `parts` | [parts of the page of your own](#parts) | those of the theme |
+
+## `site`
+
+Where the site will be, without the `base`: `https://docs.example.com`. Search engines and other sites need whole addresses, so with it
+
+- each page names its own address, and that of the same page in other languages,
+- the build writes a `sitemap.xml`, for up to 50,000 pages,
+- the site can have a [picture](#picture).
+
+Without it everything else works.
 
 ## `sources`
 
@@ -79,7 +91,17 @@ The first language is that of the guides themselves. Each other one has a folder
 | `docs/forms/select.md` | `/forms/select/` |
 | `docs/bn/forms/select.md` | `/bn/forms/select/` |
 
-With several sources, the language still comes first: `/bn/cups/small/`. Pages in Arabic, Hebrew and the like run from right to left. With pages in more than one language, each page has a list at the top that leads to the same page in the others, or to their first page.
+With several sources, the language still comes first: `/bn/cups/small/`. Pages in Arabic, Hebrew and the like run from right to left. With pages in more than one language, each page has a list at the top that leads to the same page in the others. When both pages have the same sections, it also keeps the `#section` of the address.
+
+### Guides that are not translated
+
+You can translate one guide after another. One that is missing in a language is there all the same: at its address in that language, in the words of the first language, with a line at the top that says so. Links, the list at the side and the search lead to it. For search engines it is only the original. Once you add the translation, it takes that place.
+
+It does not work the other way: a guide that is only in a later language is shown in that one alone. From there, the list of languages leads to the first page of the others.
+
+A translation has the name of its original, with the same capitals. `docs/Tea.md` and `docs/bn/tea.md` stop the build.
+
+A link in a translated guide can name the file next to it, such as `water.md`, also when that one is not translated yet. A link to the original itself, such as `../water.md`, leads to the original.
 
 The words around the guides, such as "Next", come in English and Bangla. Change them, or add those of another language, with `texts`. What you leave out stays English:
 
@@ -94,7 +116,7 @@ export default defineConfig({
 });
 ```
 
-Your editor lists the names. In `checked`, `:packages` is the place of the packages. In `results` and `bestResults`, `:count` is the number of results, and `:shown` how many of them are shown. The `text` of a group or a link can be given for each language too: `{ en: 'Forms', bn: 'ফর্ম' }`.
+Your editor lists the names. `untranslated` is the line above a guide that is not translated. In `checked`, `:packages` is the place of the packages. In `results` and `bestResults`, `:count` is the number of results, and `:shown` how many of them are shown. The `text` of a group or a link can be given for each language too: `{ en: 'Forms', bn: 'ফর্ম' }`.
 
 ## `moved`
 
@@ -125,6 +147,19 @@ export default defineConfig({
 ```
 
 The links at the top of every page. An address of this site must be there. A page in another language leads to that page in its own language, when there is one, and to the `#section` when that page has it too.
+
+## `picture`
+
+```ts
+import { defineConfig } from '@brishstack/press';
+
+export default defineConfig({
+  site: 'https://docs.example.com',
+  picture: { from: './share.png', text: 'A cup of tea' },
+});
+```
+
+Many sites show a picture next to a link. This one stands for every page. `from` is a PNG, JPEG, GIF or WebP file, as seen from the settings file, and `text` says what is on it, also [for each language](#languages). 1200 × 630 pixels fit most sites. `press` does not draw such pictures. It needs `site`.
 
 ## `theme`
 
@@ -170,4 +205,4 @@ export default defineConfig({
 });
 ```
 
-A part gets everything about the page, such as `view.title`, `view.language` and `view.texts`. It runs for each page while the site is built, never in the browser, so a click handler in it does nothing. Give `null` to draw nothing. The box for [searching](writing.md#search) is in `Layout`, and its button in `Header`. Classes of `@brishstack/css` work in it.
+A part gets everything about the page, such as `view.title`, `view.language` and `view.texts`. It runs for each page while the site is built, never in the browser, so a click handler in it does nothing. Give `null` to draw nothing. The box for [searching](writing.md#search) is in `Layout`, and its button in `Header`. Classes of `@brishstack/css` work in it. `bspress dev` does not watch a file that a part reads by itself.

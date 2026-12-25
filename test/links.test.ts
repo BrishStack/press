@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readConfig } from '../src/config/index.js';
 import { findPages } from '../src/pages/find.js';
-import { createLinks } from '../src/pages/links.js';
+import { type Answer, createLinks } from '../src/pages/links.js';
 import { folder, png, settings } from './folder.js';
 
 const EDIT = 'https://github.com/a/b/edit/main/ui/docs/:path';
@@ -40,7 +40,8 @@ async function links(base = '/') {
   const page = (path: string) => pages.find((each) => each.path === path) ?? pages[0]!;
   return {
     all,
-    link: (from: string, href: string) => all.link(page(from), href),
+    // Where the plain text leads is tried in share.test.ts.
+    link: (from: string, href: string): Answer => ({ ...all.link(page(from), href), plain: undefined }),
     picture: (from: string, href: string) => all.picture(page(from), href),
   };
 }

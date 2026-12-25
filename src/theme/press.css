@@ -9,7 +9,7 @@
     line-height: 1.65;
   }
   /* Only Latin letters may move closer: others join. */
-  :root:not([data-latin]) * {
+  [data-spaced] * {
     letter-spacing: normal;
   }
 
@@ -304,7 +304,7 @@
       font-size: 1rem;
       margin: 1.5rem 0 0.375rem;
     }
-    :root:not([data-latin]) .guide :is(h1, h2) {
+    [data-spaced] :is(.guide h1, .guide h2) {
       line-height: 1.4;
     }
     .guide :where(p, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, .note) {

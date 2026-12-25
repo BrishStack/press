@@ -8,7 +8,7 @@ import { type Browser, type BrowserContextOptions, chromium, firefox, type Page,
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 import { build } from '../../src/build/index.js';
 import { folder, settings } from '../folder.js';
-import { serve } from '../serve.js';
+import { isError, serve } from '../serve.js';
 
 declare module 'vitest' {
   interface ProvidedContext {
@@ -29,7 +29,9 @@ const PAGES = [
   'bn/',
   'bn/start/water/',
   'bn/start/live/',
+  'bn/start/everything/',
   'ar/',
+  'ar/start/water/',
   'tea/leaf/',
   'nope',
 ];
@@ -40,8 +42,7 @@ let site: Awaited<ReturnType<typeof serve>>;
 let errors: string[] = [];
 beforeAll(async () => {
   const out = join(temp, 'out');
-  const { scriptHash } = await build(fileURLToPath(new URL('../site', import.meta.url)), out);
-  const policy = `default-src 'none'; script-src 'self' ${scriptHash}; style-src 'self'; img-src 'self'; frame-src 'self'`;
+  const { policy } = await build(fileURLToPath(new URL('../site', import.meta.url)), out);
   site = await serve(out, '/tea-shop/', { policy });
   browser = await { chromium, firefox, webkit }[name].launch();
 });
@@ -66,7 +67,7 @@ async function open(path: string, options: BrowserContextOptions = {}, prepare?:
   });
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(String(error)));
-  page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+  page.on('console', (message) => isError(message) && errors.push(message.text()));
   await prepare?.(page);
   await page.goto(new URL(path, site.url).href);
   return page;
@@ -413,7 +414,9 @@ describe('without a script', () => {
     await page.waitForURL('**/start/cups/');
     await page.locator('header summary').click();
     await page.getByRole('link', { name: 'বাংলা' }).click();
-    await page.waitForURL('**/bn/');
+    // The same guide, which is not translated.
+    await page.waitForURL('**/bn/start/cups/');
+    expect(await page.getByRole('note').isVisible()).toBe(true);
   });
 
   it('the side list stands beside the text on a wide screen', async () => {
@@ -542,6 +545,75 @@ describe('on this page', () => {
     await expect.poll(() => page.locator('.contents-list [aria-current]').textContent()).toBe('সময়');
   });
 });
+
+describe('other languages', () => {
+  const href = (page: Page, language: string) =>
+    page
+      .locator('header details')
+      .getByText(language)
+      .evaluate((el) => (el as HTMLAnchorElement).href.replace(location.origin, ''));
+
+  it('has the original where a guide is not translated, and says so', async () => {
+    const page = await open('ar/start/water/');
+    expect(await page.getByRole('note').first().textContent()).toBe(
+      'This guide is not translated yet. You see the original.',
+    );
+    const directions = await page.evaluate(() =>
+      ['html', '.guide h1', '.guide pre', '.side a'].map(
+        (each) => getComputedStyle(document.querySelector(each)!).direction,
+      ),
+    );
+    expect(directions).toEqual(['rtl', 'ltr', 'ltr', 'rtl']);
+    expect(await page.locator('.guide h1').evaluate((el) => el.closest('[lang]')!.getAttribute('lang'))).toBe('en');
+    const latin = await open('bn/start/everything/');
+    expect(await latin.getByRole('note').first().textContent()).toContain('অনুবাদ করা হয়নি');
+  });
+
+  it('keeps the section in the menu, where the other page has the same ones', async () => {
+    const page = await open(`${GUIDE}#every-note`);
+    expect(await href(page, 'বাংলা')).toBe('/tea-shop/bn/start/everything/#every-note');
+    await page.getByRole('navigation', { name: 'On this page' }).getByRole('link').first().click();
+    await expect.poll(() => href(page, 'বাংলা')).toBe(`/tea-shop/bn/start/everything/${new URL(page.url()).hash}`);
+    await page.locator('header summary').click();
+    await page.getByRole('link', { name: 'বাংলা' }).click();
+    await page.waitForURL(/\/bn\/start\/everything\/#./);
+  });
+
+  it('leaves the section out where that is not sure', async () => {
+    const page = await open('start/water/#nothing');
+    expect(await href(page, 'বাংলা')).toBe('/tea-shop/bn/start/water/');
+  });
+});
+
+/** Browsers without speculation rules load a page when it is opened, as ever. */
+it.runIf(name === 'chromium')(
+  'fetches a page of the site when someone points at its link, and runs nothing',
+  async () => {
+    const root = folder({
+      'press.config.js': settings({ base: '/a(b)/' }),
+      'docs/index.md': '# A\n\n[live](live.md) [below](#below) [out](OTHER)\n\n## Below'.replace('OTHER', site.url),
+      'docs/live.md': '# B\n\n```tsx live\nexport default () => <p>Runs</p>;\n```',
+    });
+    const { policy } = await build(root);
+    const own = await serve(join(root, 'dist'), '/a(b)/', { policy });
+    try {
+      const seen: string[] = [];
+      const page = await open(own.url, {}, async (it) => {
+        it.context().on('request', (request) => seen.push(request.url()));
+      });
+      seen.length = 0;
+      for (const text of ['below', 'out', 'live']) {
+        await page.locator('.guide').getByRole('link', { name: text }).hover();
+        await page.waitForTimeout(600);
+      }
+      expect(seen).toEqual([`${own.url}live/`]);
+      await page.locator('.guide').getByRole('link', { name: 'live' }).click();
+      await page.getByText('Runs', { exact: true }).waitFor();
+    } finally {
+      own.close();
+    }
+  },
+);
 
 it('an address that moved leads on', async () => {
   const page = await open('cups/');

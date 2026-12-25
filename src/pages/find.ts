@@ -21,6 +21,8 @@ export interface Page {
   advice: Told[];
   /** The code of its language. */
   language: string;
+  /** Its guide in the first language, which it shows while nobody has translated that. */
+  original?: Page;
   /** What stands in the file. */
   text: string;
   source: SiteSource;
@@ -51,7 +53,8 @@ function* guides(folder: string, out: string | undefined): Generator<string> {
 /** A file as seen from its source, with `/`, without the folder of its language; and that language. */
 export function place({ languages }: Settings, source: SiteSource, file: string) {
   const path = relative(source.from, file).replaceAll('\\', '/');
-  const language = languages.find(({ from }) => from && path.startsWith(`${from}/`));
+  // Also for the folder itself.
+  const language = languages.find(({ from }) => from && `${path}/`.startsWith(`${from}/`));
   const rest = language ? path.slice(language.from!.length + 1) : path;
   return {
     language: language?.code ?? languages[0]!.code,
@@ -90,7 +93,10 @@ function sideOrder({ side }: Settings) {
   return order;
 }
 
-/** All guides as pages: by language, then by source, then as the settings say, then by name. `out` is not read. */
+/**
+ * All guides as pages: by language, then by source, then as the settings say, then by name. A language with guides also
+ * has a page for each guide of the first language that it does not translate. `out` is not read.
+ */
 export function findPages(settings: Settings, out?: string): { pages: Page[]; problems: Problem[] } {
   const { folder, sources, languages, title } = settings;
   const side = sideOrder(settings);
@@ -130,6 +136,19 @@ export function findPages(settings: Settings, out?: string): { pages: Page[]; pr
       return { page, order: [languages.findIndex(({ code }) => code === language), sourceAt, rank] as const, parts };
     }),
   );
+  const [main, ...others] = languages.map(({ code }) => code);
+  const originals = found.filter(({ page }) => page.language === main);
+  for (const [at, language] of others.entries()) {
+    const own = found.filter(({ page }) => page.language === language);
+    const known = new Set(own.map(({ page }) => page.own.toLowerCase()));
+    if (!own.length) continue;
+    for (const { page, order, parts } of originals) {
+      if (known.has(page.own.toLowerCase())) continue;
+      known.add(page.own.toLowerCase());
+      const path = toAddress(`${language}/${decode(page.own)}`);
+      found.push({ page: { ...page, path, language, original: page }, order: [at + 1, order[1], order[2]], parts });
+    }
+  }
   found.sort((a, b) => {
     for (const at of [0, 1, 2] as const) if (a.order[at] !== b.order[at]) return a.order[at] < b.order[at] ? -1 : 1;
     return byName(a.parts, b.parts) || (a.page.file < b.page.file ? -1 : 1);
@@ -140,8 +159,16 @@ export function findPages(settings: Settings, out?: string): { pages: Page[]; pr
     if (!named.has(path))
       problems.push({ file: settings.file!, message: `"side.${key}" names "${name}", but there is no such page` });
   const taken = new Map<string, Page>();
+  const names = new Map<string, Page>();
   for (const page of pages) {
     // On many disks two names that differ only in capitals are one file.
+    const first = names.get(page.own.toLowerCase()) ?? page;
+    names.set(first.own.toLowerCase(), first);
+    if (first.own !== page.own && first.language !== page.language)
+      problems.push({
+        file: relative(folder, page.file),
+        message: `is no translation of ${relative(folder, first.file)}, since their names differ in capitals`,
+      });
     const key = page.path.toLowerCase();
     const other = taken.get(key);
     if (other)

@@ -20,7 +20,8 @@ npx bspress dev
 - Links between guides are checked, with their `#sections`, also between folders of several repositories. A broken one stops the build, with its file and line.
 - Live examples: write `live` after the language of a code block, and it runs above its code. Nothing is loaded before the reader comes near it.
 - `bspress check` looks at every example with TypeScript, and at links, pictures and headings, and tells each mistake with its line.
-- Several languages, right to left too.
+- Several languages, right to left too. A guide that is not translated yet shows the original, and says so.
+- Made to be found and shared: a sitemap, the same page in other languages for search engines, titles and a picture for other sites, and each page as plain Markdown, with an `llms.txt`.
 - A black and white theme, light and dark. Change its values in a CSS file, or put your own parts in place of ours.
 - Search in the browser, with `/` or the button at the top. It finds the section, in the language of the page, and Bangla in either way of typing a letter such as ড়. Nothing that is typed is sent anywhere.
 - The words of the theme in English and Bangla, and in any other language you add.

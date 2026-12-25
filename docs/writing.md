@@ -264,7 +264,17 @@ Words are matched as they are written: when a guide only says "dialog", neither 
 
 Of code blocks, only the names in them are searched, such as `createRouter`, `aria-label` or `on:click`, and these count least.
 
-Readers search the guides in the language of the page. The search loads when it is first opened, runs in the browser, and sends nothing anywhere. It is made for up to 1,000 pages in each language.
+Readers search the guides in the language of the page, and those that are [not translated](settings.md#guides-that-are-not-translated) into it, in their own words. The search loads when it is first opened, runs in the browser, and sends nothing anywhere. It is made for up to 1,000 pages in each language.
+
+## On other sites
+
+A link to a page shows its title and description on sites and in apps that ask for them. A picture comes from [the settings](settings.md#picture).
+
+## As plain text
+
+Each guide is also there as Markdown, for people and tools that want only the text: that of `/start/water/` is `/start/water/index.md`. A guide that is [not translated](settings.md#guides-that-are-not-translated) has only the one of the original, and a first page that `press` makes has none. Its links lead to the texts of the other guides. It has only what the page shows: none of your comments, and nothing from the top of the file but the title.
+
+`/llms.txt` lists all guides with their titles and descriptions, as [llmstxt.org](https://llmstxt.org) proposes.
 
 ## HTML
 

@@ -118,18 +118,31 @@ The file `.bspress` in it lists what `press` made. The next build deletes and re
 
 `press` does not take a folder with files in it that has no such list, or one that holds your guides. A folder with only `.git` in it is fine. Guides inside the output folder are not read.
 
-The folder also gets a `404.html`. Many servers show it by themselves for an address that is not there.
+The folder also gets:
+
+| File | Is for |
+| --- | --- |
+| `404.html` | an address that is not there. Many servers show it by themselves. It speaks every language of the site |
+| `index.md`, beside the page of each guide | [its text](writing.md#as-plain-text) |
+| `llms.txt` | tools that read text: a list of all guides |
+| `sitemap.xml` | search engines: a list of all pages. Only with [`site`](settings.md#site) |
+
+There is no `robots.txt`, since a site without one may be read by all. Put your own in the folder if you need it: the next build leaves it there. A server only looks for it at the top of its address, not below a `base`.
 
 ## On the server
 
 Every page can be read without JavaScript. One small script adds the button for light and dark, the copy buttons, the tabs and [the search](writing.md#search). Pages with a [live example](writing.md#live-examples) load the scripts of their examples too, from your own server.
 
-If your server sends a Content Security Policy, allow the script of the site and the short one inside each page. The build prints what to write:
+When a reader points at a link to another page of the site, or presses it, browsers that know how fetch that page early, so it opens faster. Nothing in it runs before it is opened, and other sites are never asked. The browser decides when to do so: Chrome and Edge leave it out when the reader saves data, and Safari does it over HTTPS only, and says so in its console on `http:`. Other browsers load the page when it is opened.
+
+If your server sends a Content Security Policy, this one is enough for all that `press` makes, also for the search and for live examples. The build prints it, with the marks of the two short scripts inside each page:
 
 ```text
-For a Content Security Policy: script-src 'self' 'sha256-…'
+For a strict server: Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-…' 'sha256-…'
 ```
 
-Guides with `live=frame` also need `frame-src 'self'`, and `frame-ancestors` must allow `'self'`, if you have those. The components in your examples may need more.
+The marks change with `base`, and with a new version of `press`. Guides with `live=frame` also need `frame-ancestors 'self'` if you set that at all. Pictures and fonts from other sites, and the components in your examples, may need more.
+
+A fixed `style="…"` in an example or in a [part of your own](settings.md#parts) is blocked by this policy. Use a class. In an example, a style that it works out, such as `style={{ color }}`, is fine.
 
 Next: [writing guides](writing.md), and [the settings](settings.md).

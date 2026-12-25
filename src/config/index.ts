@@ -1,15 +1,16 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Renderable } from '@brishstack/js';
 import { loadConfigFromFile } from 'vite';
 import { decode, isInside, realPath, toAddress } from '../address.js';
 import { fail, OURS } from '../fail.js';
+import { pictureSize, pictureType, type Size } from '../pages/picture.js';
 import { parts } from '../theme/index.js';
 import { type Texts, textsFor } from '../theme/texts.js';
 import type { Part, Parts } from '../theme/view.js';
 import { checkConfig } from './check.js';
-import type { Language, NavLink, SideGroup } from './define.js';
+import type { Language, NavLink, SharedPicture, SideGroup, Words } from './define.js';
 
 /** The settings of a site, checked and with nothing left out. */
 export interface Settings {
@@ -18,6 +19,8 @@ export interface Settings {
   /** The name of the settings file, when there is one. */
   file: string | undefined;
   title: string | undefined;
+  /** Without a `/` at its end. Empty when nobody said where the site will be. */
+  site: string;
   /** Starts and ends with `/`. */
   base: string;
   sources: SiteSource[];
@@ -28,9 +31,18 @@ export interface Settings {
   nav: NavLink[];
   /** The file with the values of the theme. */
   theme: string | undefined;
+  /** What other sites show beside a link. */
+  picture: SitePicture | undefined;
   parts: Parts;
-  /** The settings file, what it imports, and the theme file. */
+  /** The settings file, what it imports, the theme file and the picture. */
   files: string[];
+}
+export interface SitePicture extends Size {
+  file: string;
+  data: Uint8Array;
+  /** The end of its name. */
+  type: string;
+  text: Words;
 }
 export interface SiteLanguage {
   code: string;
@@ -110,6 +122,18 @@ function named(part: Part, where: string, folder: string): Part {
   };
 }
 
+/** The picture for other sites, or what is wrong with it. */
+function readPicture({ from, text }: SharedPicture, folder: string): SitePicture | string {
+  const file = resolve(folder, from);
+  const type = pictureType(file);
+  if (!type || ['svg', 'avif'].includes(type))
+    return ' must be a PNG, JPEG, GIF or WebP file, which other sites can show';
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return `: there is no file "${from}"`;
+  const data = readFileSync(file);
+  const size = pictureSize(data, type);
+  return size ? { ...size, file, data, type, text } : `: the size of "${from}" cannot be read`;
+}
+
 /** Reads and checks the settings in a folder. */
 export async function readConfig(folder: string): Promise<Settings> {
   const file = NAMES.find((name) => existsSync(join(folder, name)));
@@ -141,6 +165,9 @@ export async function readConfig(folder: string): Promise<Settings> {
   if (theme && !statSync(theme, { throwIfNoEntry: false })?.isFile())
     fail(`${file}: "theme": there is no file "${config.theme}"`);
 
+  const picture = config.picture && readPicture(config.picture, folder);
+  if (typeof picture === 'string') fail(`${file}: "picture.from"${picture}`);
+
   const own = Object.fromEntries(
     Object.entries(config.parts ?? {}).map(([name, part]) => [name, named(part, `${file}: "parts.${name}"`, folder)]),
   );
@@ -149,6 +176,7 @@ export async function readConfig(folder: string): Promise<Settings> {
     folder,
     file,
     title: config.title,
+    site: config.site ? new URL(config.site).origin : '',
     base: toAddress(decode(config.base ?? '/')),
     sources,
     side: config.side ?? {},
@@ -156,7 +184,8 @@ export async function readConfig(folder: string): Promise<Settings> {
     moved: config.moved ?? {},
     nav: config.nav ?? [],
     theme,
+    picture,
     parts: { ...parts, ...own },
-    files: [...loaded.dependencies, ...(theme ? [theme] : [])],
+    files: [...loaded.dependencies, ...[theme, picture?.file].filter((each) => each !== undefined)],
   };
 }

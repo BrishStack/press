@@ -3,10 +3,15 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname, join } from 'node:path';
+import type { ConsoleMessage } from 'playwright';
 
 const TYPES: Record<string, string> = {
   ...{ '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png' },
 };
+
+/** What a page says that is wrong. WebKit fetches pages early over HTTPS only, and says so here each time. */
+export const isError = (message: ConsoleMessage) =>
+  message.type() === 'error' && !message.text().startsWith('Prefetch request denied: URL must be secure');
 
 /**
  * Only for this computer, and by its number: another program may have the same port on the other address of `localhost`.

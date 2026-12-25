@@ -6,6 +6,8 @@ import type { Texts } from './texts.js';
 
 export interface PageLink {
   text: string;
+  /** The language of that text, when it is not the one of the page. */
+  language?: string | undefined;
   href: string;
   /** `page` for the page itself, `true` for a part of the site that it is in. */
   current?: 'page' | 'true' | undefined;
@@ -15,11 +17,17 @@ export interface PageLink {
 export interface PageGroup {
   /** None for pages that stand in no group. */
   text?: string | undefined;
+  /** The language of its name, when it is not the one of the page. */
+  language?: string | undefined;
   links: PageLink[];
 }
 export interface LanguageLink extends PageLink {
   /** Such as `bn`. */
   code: string;
+  /** The texts of the theme in that language. */
+  texts: Texts;
+  /** Whether the page there has the same sections as this one, under the same names. */
+  sameSections: boolean;
 }
 
 /** All that a part of the page can show. Every part gets the whole of it. Texts in it are not yet escaped. */
@@ -37,6 +45,8 @@ export interface View {
   headings: Heading[];
   /** Such as `bn`. */
   language: string;
+  /** The language of the title and the guide: another one than `language` while it is not translated into that. */
+  textLanguage: string;
   texts: Texts;
   /** The links at the top. */
   nav: PageLink[];

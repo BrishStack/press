@@ -18,7 +18,7 @@ function safe(html: string, from: string) {
   expect(html.replace(TAG, ''), from).not.toMatch(/[<>]/);
 }
 async function draw(text: string) {
-  const { html } = await render(text, {
+  const { html, markdown } = await render(text, {
     colours: await createColours(),
     texts: english,
     link: (href) => ({ href }),
@@ -27,7 +27,7 @@ async function draw(text: string) {
     problem: () => {},
   });
   safe(html, text);
-  return html;
+  return { html, markdown };
 }
 
 /** The same row of numbers each time, so that a failure can be seen again. */
@@ -75,6 +75,18 @@ describe('hostile Markdown', () => {
     for (let round = 0; round < 5000; round++) {
       const text = Array.from({ length: 1 + next(40) }, () => pieces[next(pieces.length)]).join('');
       await draw(text);
+    }
+  }, 60_000);
+
+  it('puts nothing in the text of a page that the page leaves out', async () => {
+    const next = numbers(11);
+    const more = [...pieces, '<!-- SECRET -->', '<!-- SECRET -->'];
+    for (let round = 0; round < 5000; round++) {
+      const text = Array.from({ length: 1 + next(30) }, () => more[next(more.length)]).join('');
+      const { html, markdown } = await draw(text);
+      // The words after a code block stop a build when they are not known.
+      if (/^[ \t>\d.)*+-]*(?:```|~~~).*SECRET/m.test(markdown)) continue;
+      if (!html.includes('SECRET')) expect(markdown, text).not.toContain('SECRET');
     }
   }, 60_000);
 

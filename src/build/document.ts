@@ -2,10 +2,9 @@ import { createHash } from 'node:crypto';
 import { createComponent } from '@brishstack/js';
 import { escapeHtml, renderToString } from '@brishstack/web/server';
 import { START } from '../browser/start.js';
-import type { Texts } from '../theme/texts.js';
+import { type Texts, writingOf } from '../theme/texts.js';
 import type { View } from '../theme/view.js';
 
-const RIGHT_TO_LEFT = ['Arab', 'Hebr', 'Thaa', 'Syrc', 'Nkoo', 'Adlm', 'Rohg', 'Mand', 'Samr'];
 const quoted = (text: string) => escapeHtml(text, true);
 
 /** The stylesheet and the script of a page, from the base of the site. */
@@ -13,14 +12,25 @@ export const PLAIN = { style: 'assets/press.css', script: 'assets/press.js' };
 /** Those of a page with live examples, which have all of the others in them. */
 export const LIVE = { style: 'assets/live.css', script: 'assets/live.js' };
 
-/** What a Content Security Policy needs to allow the script that stands in the page. */
-export const START_HASH = `'sha256-${createHash('sha256').update(START).digest('base64')}'`;
+/**
+ * Lets a browser that knows how fetch a page of the site as soon as someone points at a link to it. It only fetches: a
+ * page never runs before it is opened. Whether it does so for a reader who saves data is up to the browser.
+ */
+const rules = (base: string) => {
+  // In a pattern, these mean something.
+  const pages = `${base.replace(/[()*]/g, '\\$&')}*`;
+  return JSON.stringify({ prefetch: [{ where: { href_matches: pages }, eagerness: 'moderate' }] });
+};
+
+const hash = (script: string) => `'sha256-${createHash('sha256').update(script).digest('base64')}'`;
+/** A Content Security Policy with all that the pages themselves need: files of the site, and two scripts in the page. */
+export const policyFor = (base: string): string =>
+  `default-src 'self'; script-src 'self' ${hash(START)} ${hash(rules(base))}`;
 
 function draw(language: string, title: string, head: string[], body: string): string {
-  const script = new Intl.Locale(language).maximize().script ?? '';
-  const direction = RIGHT_TO_LEFT.includes(script) ? 'rtl' : 'ltr';
+  const { direction, isLatin } = writingOf(language);
   return `<!doctype html>
-<html lang="${quoted(language)}" dir="${direction}"${script === 'Latn' ? ' data-latin' : ''}>
+<html lang="${quoted(language)}" dir="${direction}"${isLatin ? '' : ' data-spaced'}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -47,20 +57,23 @@ const loads = (base: string, { style, script }: typeof PLAIN, search?: string) =
   `<script type="module" src="${quoted(base + script)}"${search ? ` data-search="${quoted(base + search)}"` : ''}></script>`,
 ];
 
-/** A whole page around its body. */
+/** A whole page around its body. `head` is what it says to others. */
 export function drawPage(
   { site, title, description, language }: View,
   base: string,
   body: string,
   isLive: boolean,
   search: string,
+  head: string[],
 ) {
   return draw(
     language,
     site && site !== title ? `${title} · ${site}` : title,
     [
       ...(description ? [`<meta name="description" content="${quoted(description)}">`] : []),
+      ...head,
       ...loads(base, isLive ? LIVE : PLAIN, search),
+      `<script type="speculationrules">${rules(base)}</script>`,
     ],
     body,
   );

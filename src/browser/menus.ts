@@ -1,3 +1,8 @@
+/** Keeps the section that is read in the links to other languages, where that page has the same ones. */
+function follow(): void {
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-same]')) link.hash = location.hash;
+}
+
 /** Menus open by themselves, as `<details>`. This closes them: with Escape, and with a press elsewhere. */
 export function menus(): void {
   const open = () => document.querySelectorAll<HTMLDetailsElement>('details.menu[open]');
@@ -11,6 +16,8 @@ export function menus(): void {
   addEventListener('click', ({ target }) => {
     for (const menu of open()) if (!menu.contains(target as Node)) menu.open = false;
   });
+  addEventListener('hashchange', follow);
+  follow();
   // The page itself in a long side list.
   const current = document.querySelector<HTMLElement>('.side [aria-current="page"].row');
   const side = current?.closest('details');

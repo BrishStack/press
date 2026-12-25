@@ -6,7 +6,7 @@ import type { PageGroup, PageLink, View } from '../theme/view.js';
 import { fromName, type Page } from './find.js';
 
 /** A name in one language, or in the first one it is given in. */
-const say = (words: Words, language: string): string =>
+export const say = (words: Words, language: string): string =>
   typeof words === 'string' ? words : (words[language] ?? Object.values(words)[0]!);
 
 /** The address of the first page of each language: the first one, and the others that have pages. */
@@ -34,7 +34,7 @@ export function createSite(settings: Settings, pages: Page[]) {
   }
 
   /** A section in the groups of the settings; what they leave out is grouped by folder. */
-  function group(section: Page[]): { text: string | undefined; pages: Page[] }[] {
+  function group(section: Page[]): { text: string | undefined; language?: string | undefined; pages: Page[] }[] {
     const groups = new Map<SideGroup | string | undefined, Page[]>();
     const loose = section.filter((page) => !page.group);
     for (const page of section) {
@@ -47,7 +47,7 @@ export function createSite(settings: Settings, pages: Page[]) {
       if (typeof key === 'object') return { text: say(key.text, inside[0]!.language), pages: inside };
       if (key === undefined) return { text: undefined, pages: inside };
       const index = inside.find(({ own, source }) => own === toAddress(`${source.at}/${key}`));
-      return { text: index?.title ?? fromName(key), pages: inside };
+      return { text: index?.title ?? fromName(key), language: index?.original?.language, pages: inside };
     });
   }
   const grouped = new Map([...sections].map(([key, section]) => [key, group(section)]));
@@ -78,8 +78,12 @@ export function createSite(settings: Settings, pages: Page[]) {
     }));
   }
 
+  /** The sections of a page. Two with the same ones have them under the same names. */
+  const sectionsIn = (page: Page | undefined) => page?.headings.map(({ id }) => id).join(' ');
+
   function draw(language: SiteLanguage, path: string, own: string): View {
     const { code, texts } = language;
+    const here = sectionsIn(byPath.get(path));
     return {
       kind: 'guide',
       site,
@@ -89,17 +93,20 @@ export function createSite(settings: Settings, pages: Page[]) {
       html: '',
       headings: [],
       language: code,
+      textLanguage: code,
       texts,
       nav: navLinks(code, path),
       languages:
         firsts.size < 2
           ? []
           : [...firsts].map(([first, each]) => {
-              const same = toAddress(decode(first) + decode(own));
+              const same = byPath.get(toAddress(decode(first) + decode(own)));
               return {
                 text: each.name,
                 code: each.code,
-                href: inSite(byPath.has(same) ? same : first),
+                texts: each.texts,
+                href: inSite(same?.path ?? first),
+                sameSections: each !== language && !!same && sectionsIn(same) === here,
                 current: each === language ? 'true' : undefined,
               };
             }),
@@ -113,6 +120,7 @@ export function createSite(settings: Settings, pages: Page[]) {
 
   const toLink = (page: Page, current?: Page): PageLink => ({
     text: page.title,
+    language: page.original?.language,
     href: inSite(page.path),
     current: page === current ? 'page' : undefined,
   });
@@ -127,7 +135,11 @@ export function createSite(settings: Settings, pages: Page[]) {
     return {
       ...draw(languages.find(({ code }) => code === page.language)!, page.path, page.own),
       ...{ kind: page.home ? 'home' : 'guide', title, description, html, headings },
-      groups: groups.map(({ text, pages: inside }) => ({ text, links: inside.map((each) => toLink(each, page)) })),
+      textLanguage: (page.original ?? page).language,
+      groups: groups.map(({ pages: inside, ...about }) => ({
+        ...about,
+        links: inside.map((each) => toLink(each, page)),
+      })),
       before: at > 0 ? toLink(order[at - 1]!) : undefined,
       next: at + 1 < order.length ? toLink(order[at + 1]!) : undefined,
       edit: source.edit?.replaceAll(':path', () => path),
@@ -145,7 +157,10 @@ export function createSite(settings: Settings, pages: Page[]) {
         const own = some.length ? some : all;
         const groups: PageGroup[] =
           own.length === 1
-            ? group(own[0]!).map(({ text, pages: inside }) => ({ text, links: inside.map((page) => toLink(page)) }))
+            ? group(own[0]!).map(({ pages: inside, ...about }) => ({
+                ...about,
+                links: inside.map((page) => toLink(page)),
+              }))
             : [{ links: own.map((section) => sectionLink(section)) }];
         const view = draw(language, path, '/');
         return [path, { ...view, kind: 'home', title: site ?? language.texts.home, groups }];
@@ -158,7 +173,25 @@ export function createSite(settings: Settings, pages: Page[]) {
     const index = section.find(({ own }) => own === toAddress(source.at));
     const last = decode(source.at).split('/').filter(Boolean).at(-1);
     const first = index ?? group(section)[0]!.pages[0]!;
-    return { ...toLink(first), text: index?.title ?? (last ? fromName(last) : first.title), note: source.at };
+    const text = index?.title ?? (last ? fromName(last) : first.title);
+    const isName = !index && last !== undefined;
+    return { ...toLink(first), text, language: isName ? undefined : first.original?.language, note: source.at };
+  }
+
+  /** All guides in the groups of the side lists, with the names of their language and source before that of the group. */
+  function contents(): { text: string; pages: Page[] }[] {
+    const all = new Map<string, Page[]>();
+    for (const [key, section] of sections) {
+      const { language } = section[0]!;
+      const name = language === main.code ? undefined : languages.find(({ code }) => code === language)!.name;
+      const source = section[0]!.source.at === '/' ? undefined : sectionLink(section).text;
+      for (const { text, pages: inside } of grouped.get(key)!) {
+        const own = inside.filter(({ original }) => !original);
+        const title = [name, source, text].filter(Boolean).join(': ') || main.texts.pages;
+        if (own.length) all.set(title, [...(all.get(title) ?? []), ...own]);
+      }
+    }
+    return [...all].map(([text, inside]) => ({ text, pages: inside }));
   }
 
   /** What a server shows for an address that is not there. */
@@ -167,5 +200,5 @@ export function createSite(settings: Settings, pages: Page[]) {
     ...{ kind: 'missing', title: main.texts.missing },
   });
 
-  return { guide, homes, missing };
+  return { guide, homes, missing, contents };
 }

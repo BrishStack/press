@@ -26,6 +26,13 @@ export interface NavLink {
   to: string;
 }
 
+export interface SharedPicture {
+  /** A PNG, JPEG, GIF or WebP file, as seen from the settings file. */
+  from: string;
+  /** What it shows, for those who cannot see it. */
+  text: Words;
+}
+
 export interface Language {
   /** The name in the language itself. */
   name: string;
@@ -38,6 +45,8 @@ export interface Language {
 export interface Config {
   /** The name of the site. */
   title?: string;
+  /** Where the site will be, such as `https://docs.example.com`. What comes after it is `base`. */
+  site?: string;
   /** The address the site is served under. Default: `/`. */
   base?: string;
   /** Default: `docs` at `/`. */
@@ -52,6 +61,8 @@ export interface Config {
   nav?: NavLink[];
   /** A CSS file that changes the values of the theme, such as `./theme.css`. */
   theme?: string;
+  /** What other sites show beside a link to a page. It needs `site`. */
+  picture?: SharedPicture;
   /** Parts of the page to use in place of those of the theme. */
   parts?: Partial<Parts>;
 }

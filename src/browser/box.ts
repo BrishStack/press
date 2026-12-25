@@ -40,9 +40,10 @@ export function start(box: HTMLDialogElement, data: PageData[]): void {
 
   const run = () => {
     const { results, total } = search(index, input.value, lang);
-    links = results.map(({ title, heading, href, text, code }, at) => {
+    links = results.map(({ title, heading, href, text, code, language }, at) => {
       const link = make('a');
       Object.assign(link, { href, id: `search:${at + 1}`, className: 'hit', role: 'option', tabIndex: -1 });
+      if (language) link.lang = language;
       const short = make(code ? 'code' : 'span');
       short.append(...text.map(([part, marked]) => (marked ? make('mark', part) : part)));
       link.append(make('b', heading ? `${title}, ${heading}` : title), short);

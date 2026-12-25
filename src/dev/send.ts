@@ -6,6 +6,7 @@ import type { Files } from '../build/write.js';
 
 const TYPES: Record<string, string> = {
   ...{ html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', txt: 'text/plain' },
+  md: 'text/markdown',
   ...{ json: 'application/json', map: 'application/json', webmanifest: 'application/manifest+json' },
   ...{ xml: 'application/xml', pdf: 'application/pdf', wasm: 'application/wasm' },
   ...{ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' },

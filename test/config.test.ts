@@ -1,10 +1,11 @@
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readConfig } from '../src/config/index.js';
 import { defineConfig } from '../src/index.js';
 import { parts } from '../src/theme/index.js';
 import { english } from '../src/theme/texts.js';
-import { folder, settings } from './folder.js';
+import { folder, png, settings } from './folder.js';
 
 const read = (config: unknown, files: Record<string, string> = { 'docs/a.md': '# A' }) =>
   readConfig(folder({ ...files, 'press.config.js': settings(config) }));
@@ -21,6 +22,7 @@ describe('settings', () => {
       folder: root,
       file: undefined,
       title: undefined,
+      site: '',
       base: '/',
       sources: [{ from: join(root, 'docs'), at: '/', edit: undefined }],
       side: {},
@@ -28,6 +30,7 @@ describe('settings', () => {
       moved: {},
       nav: [],
       theme: undefined,
+      picture: undefined,
       parts,
       files: [],
     });
@@ -53,6 +56,17 @@ describe('settings', () => {
     expect((await readConfig(root)).files.sort()).toEqual(names.map((name) => join(root, name)));
   });
 
+  it('reads the picture for other sites, and says when it is damaged', async () => {
+    const config = settings({ site: 'https://বই.example/', picture: { from: './p.PNG', text: 'Tea' } });
+    const root = folder({ 'docs/a.md': '', 'p.PNG': png(1200, 630), 'press.config.js': config });
+    const { site, picture, files } = await readConfig(root);
+    expect(site).toBe('https://xn--b5b7e.example');
+    expect(picture).toMatchObject({ type: 'png', width: 1200, height: 630, text: 'Tea' });
+    expect(files).toContain(join(root, 'p.PNG'));
+    writeFileSync(join(root, 'p.PNG'), 'no');
+    await expect(readConfig(root)).rejects.toThrow('"picture.from": the size of "./p.PNG" cannot be read');
+  });
+
   it('reads press.config.mjs too', async () => {
     const root = folder({ 'docs/a.md': '', 'press.config.mjs': settings({ title: 'Tea' }) });
     expect((await readConfig(root)).title).toBe('Tea');
@@ -74,7 +88,7 @@ describe('settings', () => {
   });
 
   it.each([
-    [{ sourcs: [] }, 'press.config.js: there is no setting "sourcs". There are: title, base, sources, side'],
+    [{ sourcs: [] }, 'press.config.js: there is no setting "sourcs". There are: title, site, base, sources, side'],
     [{ sources: [{ from: 'docs', at: '/', path: 1 }] }, 'there is no setting "sources[0].path"'],
     [{ title: 5 }, '"title" must be a text'],
     [{ sources: {} }, '"sources" must be a list'],
@@ -127,6 +141,17 @@ describe('settings', () => {
     [{ theme: 5 }, '"theme" must be a text'],
     [{ theme: 'nope.css' }, '"theme": there is no file "nope.css"'],
     [{ theme: 'docs' }, '"theme": there is no file "docs"'],
+    [{ site: 'x.y' }, '"site" must be the start of an address, such as "https://docs.example.com"'],
+    [{ site: 'http://' }, '"site" must be the start of an address'],
+    [{ site: 'https://x.y/docs' }, '"site" must be the start of an address'],
+    [{ site: 'https://x.y/?a' }, 'What comes after it is "base"'],
+    [{ site: 'https://a:b@x.y' }, '"site" must be the start of an address'],
+    [{ site: 'javascript:x' }, '"site" must be the start of an address'],
+    [{ picture: { from: 'a.png', text: 'A' } }, '"picture" needs "site" too'],
+    [{ site: 'https://x.y', picture: { from: 'a.png' } }, '"picture.text" is missing'],
+    [{ site: 'https://x.y', picture: { from: 'nope.png', text: 'A' } }, '"picture.from": there is no file "nope.png"'],
+    [{ site: 'https://x.y', picture: { from: 'a.svg', text: 'A' } }, '"picture.from" must be a PNG, JPEG, GIF or'],
+    [{ site: 'https://x.y', picture: { from: 'docs/a.md', text: 'A' } }, '"picture.from" must be a PNG, JPEG, GIF or'],
     [{ parts: { Header: 'x' } }, '"parts.Header" must be a function'],
     [{ parts: { Heder: 'x' } }, 'there is no setting "parts.Heder". There are: Layout, Header'],
     [{ languages: { en: { name: 'x', texts: { nxt: 'x' } } } }, 'there is no setting "languages.en.texts.nxt"'],

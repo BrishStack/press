@@ -2,14 +2,33 @@ import { For, type Renderable, Show } from '@brishstack/js';
 import { chevronDown } from '@brishstack/icons/set';
 import { NavLinks } from './header.js';
 import { Icon } from './icon.js';
+import { Name } from './name.js';
 import type { View } from './view.js';
 
 /** Where the page stands: the name of its group, and its own. */
-function place({ kind, groups, title, texts }: View): string {
-  const group = groups.find(({ links }) => links.some(({ current }) => current));
-  if (kind !== 'guide' || !group) return texts.menu;
-  return group.text ? `${group.text}, ${title}` : title;
-}
+const Place = ({ kind, groups, texts }: View): Renderable => {
+  const group = kind === 'guide' ? groups.find(({ links }) => links.some(({ current }) => current)) : undefined;
+  return (
+    <span>
+      <span class="sr-only">{group ? `${texts.menu}: ` : ''}</span>
+      <Show when={group} fallback={texts.menu}>
+        {(each) => (
+          <>
+            <Show when={each().text}>
+              {(text) => (
+                <>
+                  <Name text={text()} language={each().language} />
+                  {', '}
+                </>
+              )}
+            </Show>
+            <Name {...each().links.find(({ current }) => current)!} />
+          </>
+        )}
+      </Show>
+    </span>
+  );
+};
 
 /**
  * The list of pages. On a wide screen it stands beside the text; on a narrow one it is a menu below the header, which
@@ -23,10 +42,7 @@ export const Side = (view: View): Renderable => (
     >
       <details class="menu lg:sticky lg:top-0 lg:max-h-dvh lg:overflow-y-auto">
         <summary class="flex min-h-11 items-center justify-between gap-3 px-4.5 py-2 text-[.9375rem] text-quiet">
-          <span>
-            <span class="sr-only">{place(view) === view.texts.menu ? '' : `${view.texts.menu}: `}</span>
-            {place(view)}
-          </span>
+          <Place {...view} />
           <Icon of={chevronDown} />
         </summary>
         <div class="flex flex-col gap-5.5 px-4.5 pb-6 text-[.9375rem] lg:py-6.5 lg:ps-7">
@@ -37,14 +53,16 @@ export const Side = (view: View): Renderable => (
             {(group) => (
               <div>
                 <Show when={group.text}>
-                  <p class="mb-1.5 px-3 font-semibold">{group.text}</p>
+                  <p class="mb-1.5 px-3 font-semibold">
+                    <Name text={group.text!} language={group.language} />
+                  </p>
                 </Show>
                 <ul>
                   <For each={group.links}>
                     {(link) => (
                       <li>
                         <a class="row" href={link.href} aria-current={link.current}>
-                          {link.text}
+                          <Name {...link} />
                         </a>
                       </li>
                     )}

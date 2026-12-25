@@ -1,0 +1,32 @@
+# Tea
+
+> Small guides that fit together. Pick the job.
+
+## First steps
+
+- [Hot water](https://tea.example/tea-shop/start/water/index.md): How hot the water must be.
+- [Cups](https://tea.example/tea-shop/start/cups/index.md): For one.
+- [Everything in one page](https://tea.example/tea-shop/start/everything/index.md): How to make good tea, in three steps.
+- [Live examples](https://tea.example/tea-shop/start/live/index.md): They run above their code.
+
+## Pages
+
+- [Make good tea every time](https://tea.example/tea-shop/index.md): Small guides that fit together. Pick the job.
+- [Start](https://tea.example/tea-shop/start/index.md): Without a heading, and with \<b>HTML\</b> that is shown as text.
+
+## Tea
+
+- [Leaves](https://tea.example/tea-shop/tea/leaf/index.md): See the readme.
+
+## বাংলা: শুরু করুন
+
+- [পানি](https://tea.example/tea-shop/bn/start/water/index.md): পানি কতটা গরম হবে, তার নিয়ম।
+- [চলমান উদাহরণ](https://tea.example/tea-shop/bn/start/live/index.md)
+
+## বাংলা
+
+- [চা](https://tea.example/tea-shop/bn/index.md): ভালো চা বানানোর নিয়ম। ইংরেজিতে
+
+## العربية
+
+- [شاي](https://tea.example/tea-shop/ar/index.md): كيف تحضّر شايًا جيدًا.

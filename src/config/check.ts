@@ -32,6 +32,12 @@ const part: Check = (value, name) => {
 
 const isWeb = (value: string) => /^https?:\/\//.test(value) && URL.canParse(value);
 
+const site: Check = (value, name) => {
+  text(value, name);
+  if (!isWeb(value as string) || new URL(value as string).href !== `${new URL(value as string).origin}/`)
+    wrong(name, 'must be the start of an address, such as "https://docs.example.com". What comes after it is "base"');
+};
+
 const target: Check = (value, name) => {
   text(value, name);
   if (!/^\/(?!\/)/.test(value as string) && !isWeb(value as string))
@@ -96,6 +102,7 @@ const words: Check = (value, name) => {
 
 const shape = object({
   title: text,
+  site,
   base: address,
   sources: list(object({ from: text, at: address, edit }, ['from', 'at'])),
   side: record(address, list(object({ text: words, pages: list(text) }, ['text', 'pages']))),
@@ -103,13 +110,15 @@ const shape = object({
   moved: record(address, target),
   nav: list(object({ text: words, to: target }, ['text', 'to'])),
   theme: text,
+  picture: object({ from: text, text: words }, ['from', 'text']),
   parts: object(Object.fromEntries(Object.keys(parts).map((name) => [name, part]))),
 });
 
 /** Throws when the settings cannot be used, and names the one that is wrong. */
 export function checkConfig(value: unknown): asserts value is Config {
   shape(value, '');
-  const { sources, languages, moved } = value as Config;
+  const { sources, languages, moved, picture, site } = value as Config;
+  if (picture && !site) wrong('picture', 'needs "site" too: other sites ask for its whole address');
   if (sources?.length === 0) wrong('sources', 'must name at least one folder');
   if (moved && '/' in moved) wrong('moved./', 'is the first page, which cannot move');
   if (!languages) return;
