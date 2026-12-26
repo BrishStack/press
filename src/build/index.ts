@@ -180,10 +180,14 @@ export async function createDrawing(
   }
 
   return async () => {
-    const { pages, problems } = findPages(settings, out);
+    const { pages, problems, leftOut } = findPages(settings, out);
     if (!pages.length)
       fail(`there is no guide in ${settings.sources.map(({ from }) => relative(folder, from) || '.').join(', ')}`);
-    const { address, pictures, ...links } = createLinks(settings, pages, out, onOutside);
+    const { address, pictures, ...links } = createLinks(settings, pages, {
+      out,
+      leftOut,
+      ...(onOutside && { onOutside }),
+    });
     const guides = pages.filter(({ original }) => !original);
     const live = await runExamples(guides);
     problems.push(...live.problems);

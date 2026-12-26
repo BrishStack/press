@@ -302,11 +302,15 @@ describe('the text of a page', () => {
       {
         'docs/index.md':
           '# Tea\n\n[w](water.md#one) [here](#tea) [out](https://x.y/?a&b "T") [f](p.png)\n\n![P](p.png)',
+        'docs/far.md': '# Far\n\n[w](https://github.com/me/tea/blob/main/docs/water.md#one)',
         'docs/water.md': '[Tea][t]\n\n## One\n\n[t]: ./index.md "Back"',
         'docs/p.png': png(1, 1),
         'docs/bn/index.md': '# চা\n\n[w](water.md)',
       },
-      { base: '/s', languages },
+      {
+        ...{ base: '/s', languages },
+        sources: [{ from: 'docs', at: '/', edit: 'https://github.com/me/tea/edit/main/docs/:path' }],
+      },
     );
     expect(head(read('index.html'))).toContain('<link rel="alternate" type="text/markdown" href="/s/index.md">');
     expect(read('index.md')).toBe(
@@ -314,6 +318,10 @@ describe('the text of a page', () => {
     );
     // Without a heading it has its title, as the page has.
     expect(read('water/index.md')).toBe('# Water\n\n[Tea](/s/index.md "Back")\n\n## One\n');
+    expect(read('far/index.md')).toBe('# Far\n\n[w](/s/water/index.md#one)\n');
+    expect(read('far/index.html')).toContain('<a href="/s/water/#one">w</a>');
+    // For a reader of another language, as every link to a guide is.
+    expect(read('bn/far/index.html')).toContain('<a href="/s/bn/water/#one">w</a>');
     // There is one text for both.
     expect(read('bn/index.md')).toContain('[w](/s/water/index.md)');
     expect(head(read('bn/water/index.html'))).toContain('type="text/markdown" href="/s/water/index.md"');

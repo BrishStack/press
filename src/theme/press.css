@@ -74,6 +74,7 @@
       background: var(--color-soft);
       color: var(--color-ink);
     }
+    .side details:focus-visible,
     .row:focus-visible {
       outline-offset: -2px;
     }
@@ -229,6 +230,9 @@
       padding: 0.5625rem 1.125rem;
       font-size: 0.875rem;
       color: var(--color-quiet);
+    }
+    .press-search[data-part] :is(.hits, .keys) {
+      order: 1;
     }
     .press-search:not([data-state="waiting"]) .waiting,
     .press-search:not([data-state="failed"]) .failing {

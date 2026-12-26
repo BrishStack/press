@@ -42,7 +42,7 @@ Open the address it prints. When you save a guide, the page shows it by itself, 
 
 A mistake shows on the page and in the terminal, with its file, and its line in a guide. Every page shows it, as a build would stop on it too. Put it right, and the page comes back.
 
-The address is `http://localhost:5173/`. When that port is taken, the next free one is used. To choose one:
+The address is `http://localhost:5173/`. When another program has that port, the next free one is used. To choose one:
 
 ```sh
 npx bspress dev --port 4000

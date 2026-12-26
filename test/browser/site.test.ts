@@ -110,8 +110,10 @@ const sideways = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 describe('accessibility', () => {
-  it.each(['light', 'dark'] as const)('axe finds nothing in %s', async (colorScheme) => {
-    for (const path of PAGES) await accessible(await open(path, { colorScheme }), path);
+  describe.each(['light', 'dark'] as const)('in %s', (colorScheme) => {
+    it.each(PAGES)('axe finds nothing on "/%s"', async (path) => {
+      await accessible(await open(path, { colorScheme }), path);
+    });
   });
 
   it('axe finds nothing on a phone, with the menus open', async () => {
@@ -220,6 +222,54 @@ describe('the keyboard', () => {
     // Both tables are too wide for a phone, and are stops there.
     await page.setViewportSize({ width: 320, height: 700 });
     await expect.poll(() => boxes.last().getAttribute('role')).toBe('group');
+  });
+});
+
+describe('a side list longer than the window', () => {
+  const low = { viewport: { width: 1408, height: 220 } };
+  const list = (page: Page) => page.locator('.side details');
+  const stop = (page: Page) => list(page).getAttribute('tabindex');
+
+  it('is a stop for the Tab key, with a name, and scrolls by keys', async () => {
+    for (const path of [GUIDE, 'ar/start/water/']) {
+      const page = await open(path, low);
+      await expect.poll(() => stop(page), { message: path }).toBe('0');
+      await accessible(page, path);
+      expect(await list(page).getAttribute('aria-label')).toBe(
+        await page.locator('nav.side').getAttribute('aria-label'),
+      );
+      let isReached = false;
+      for (let step = 0; step < 20 && !isReached; step++) {
+        await page.keyboard.press(TAB);
+        isReached = await list(page).evaluate((el) => el === document.activeElement);
+      }
+      expect(isReached, path).toBe(true);
+      expect((await focused(page)).visible).toBe(true);
+      const top = () => list(page).evaluate((el) => el.scrollTop);
+      await list(page).evaluate((el) => el.scrollTo(0, 0));
+      for (let step = 0; step < 5; step++) await page.keyboard.press('ArrowDown');
+      // The WebKit of Playwright scrolls no box with the arrow keys, not even on an empty page.
+      if (name !== 'webkit') await expect.poll(top).toBeGreaterThan(0);
+      await list(page).evaluate((el) => el.scrollTo(0, 0));
+      // The links in it are reached too, and come into view.
+      await list(page).locator('a.row').last().focus();
+      await expect.poll(top).toBeGreaterThan(0);
+    }
+  });
+
+  it('is no stop once it fits, and none on a phone', async () => {
+    const page = await open(GUIDE, low);
+    await expect.poll(() => stop(page)).toBe('0');
+    await page.setViewportSize({ width: 1408, height: 900 });
+    await expect.poll(() => stop(page)).toBeNull();
+    expect(await list(page).getAttribute('aria-label')).toBeNull();
+    await page.setViewportSize({ width: 390, height: 220 });
+    await page.locator('.side summary').click();
+    // Long enough for the page to be looked at again.
+    await page.waitForTimeout(200);
+    expect(await stop(page)).toBeNull();
+    await page.setViewportSize({ width: 1408, height: 220 });
+    await expect.poll(() => stop(page)).toBe('0');
   });
 });
 

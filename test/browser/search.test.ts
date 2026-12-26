@@ -496,6 +496,30 @@ describe('the look', () => {
     expect(await said(page).textContent()).toContain('No guide');
   });
 
+  it('says above the results that none has all the words', async () => {
+    for (const [path, words, line] of [
+      ['', 'whole pot dialgo', 'No section has all of these words. These have some of them.'],
+      ['bn/', 'বাড়ির ক্ষমতা কোথায়', 'সব শব্দ একসঙ্গে কোথাও নেই। এগুলোতে কিছু শব্দ আছে।'],
+    ] as const) {
+      const page = await open(path);
+      await page.keyboard.press('/');
+      await field(page).fill(words);
+      await expect.poll(() => said(page).textContent()).toBe(line);
+      expect(await hits(page).count()).toBeGreaterThan(0);
+      const top = (selector: string) =>
+        page.locator(`.press-search ${selector}`).evaluate((el) => el.getBoundingClientRect().top);
+      const order = await Promise.all(['.field', '[role="status"]', '.hits', '.keys'].map(top));
+      expect(order).toEqual([...order].sort((a, b) => a - b));
+      await accessible(page, words);
+      // With all the words it is as always.
+      await field(page).fill(words.split(' ')[0]!);
+      await expect.poll(() => said(page).textContent()).not.toBe(line);
+      expect(await top('.hits')).toBeLessThan(await top('[role="status"]'));
+      await page.context().close();
+      site!.close();
+    }
+  });
+
   it.each([
     [800, 1],
     [400, 2],
@@ -682,8 +706,8 @@ it.skipIf(!names.every((each) => existsSync(join(beside, each, 'docs'))))(
       ['date picker', 'primitives/date-picker/', 'ui/date-picker/'],
       ['date field', 'primitives/date-field/', 'ui/date-field/'],
       ['unsaved work', 'router/moving/#unsaved-work'],
-      ['pointed corner', 'ui/select/'],
-      ['signal', 'js/async/#resource'],
+      ['pointed corner', 'ui/select/#good-to-know'],
+      ['signal', 'js/'],
       ['keyboard', 'primitives/alert-dialog/#keyboard'],
       ['theme colour', 'ui/theming/#make-a-theme'],
       ['createRouter', 'router/server/#the-data'],

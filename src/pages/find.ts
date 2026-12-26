@@ -36,6 +36,9 @@ export interface Page {
   folder: string | undefined;
 }
 
+/** A guide that `without` keeps from the site. */
+export type LeftOut = Pick<Page, 'file' | 'source'>;
+
 /** The page of its folder. */
 export const isIndex = (file: string) => /^(?:index|readme)\.md$/i.test(basename(file));
 
@@ -81,13 +84,23 @@ function byName(a: string[], b: string[]): number {
   return a.length - b.length;
 }
 
+/** The address of a guide that the settings name: `index` is the page of its folder. */
+const addressOf = (at: string, name: string) => toAddress(`${at}/${name.replace(/(^|\/)index$/, '$1')}`);
+
+/** Whether a name in `without` is that of the guide at `own`, or of a folder that it is in. */
+function isNamed(name: string, { at }: SiteSource, own: string): boolean {
+  const path = addressOf(at, name);
+  if (own === path) return /[^/]/.test(name);
+  return path !== toAddress(at) && !/(?:^|\/)index$/.test(name) && own.startsWith(path);
+}
+
 /** The addresses that the settings put in order, with their place in it. */
 function sideOrder({ side }: Settings) {
   const order = new Map<string, { rank: number; key: string; name: string; group: SideGroup }>();
   for (const [key, groups] of Object.entries(side))
     for (const group of groups)
       for (const name of group.pages) {
-        const path = toAddress(`${decode(key)}/${name.replace(/(^|\/)index$/, '$1')}`);
+        const path = addressOf(decode(key), name);
         if (!order.has(path)) order.set(path, { rank: order.size, key, name, group });
       }
   return order;
@@ -95,20 +108,32 @@ function sideOrder({ side }: Settings) {
 
 /**
  * All guides as pages: by language, then by source, then as the settings say, then by name. A language with guides also
- * has a page for each guide of the first language that it does not translate. `out` is not read.
+ * has a page for each guide of the first language that it does not translate. `out` is not read, and neither is a guide
+ * that the settings leave out.
  */
-export function findPages(settings: Settings, out?: string): { pages: Page[]; problems: Problem[] } {
+export function findPages(
+  settings: Settings,
+  out?: string,
+): { pages: Page[]; problems: Problem[]; leftOut: LeftOut[] } {
   const { folder, sources, languages, title } = settings;
   const side = sideOrder(settings);
   const named = new Set<string>();
   const problems: Problem[] = [];
+  const leftOut: LeftOut[] = [];
 
-  const found = sources.flatMap((source, sourceAt) =>
-    [...guides(source.from, out)].map((file) => {
+  const found = sources.flatMap((source, sourceAt) => {
+    const unused = new Set(source.without);
+    const inSource = [...guides(source.from, out)].flatMap((file) => {
       const { language, rest, address } = place(settings, source, file);
       const name = isIndex(file) ? rest.slice(0, -basename(file).length) : rest.slice(0, -3);
       // The same page in every language has the same place.
       const own = toAddress(`${source.at}/${name}`);
+      const names = source.without.filter((each) => isNamed(each, source, own));
+      for (const each of names) unused.delete(each);
+      if (names.length) {
+        leftOut.push({ file, source });
+        return [];
+      }
       const rank = side.get(own)?.rank ?? Number.POSITIVE_INFINITY;
       named.add(own);
       const path = address(name);
@@ -134,8 +159,14 @@ export function findPages(settings: Settings, out?: string): { pages: Page[]; pr
         folder: parts.length > 1 || isIndex(file) ? parts[0] : undefined,
       };
       return { page, order: [languages.findIndex(({ code }) => code === language), sourceAt, rank] as const, parts };
-    }),
-  );
+    });
+    for (const name of unused)
+      problems.push({
+        file: settings.file!,
+        message: `"sources[${sourceAt}].without" names "${name}", but there is no such guide or folder`,
+      });
+    return inSource;
+  });
   const [main, ...others] = languages.map(({ code }) => code);
   const originals = found.filter(({ page }) => page.language === main);
   for (const [at, language] of others.entries()) {
@@ -178,5 +209,5 @@ export function findPages(settings: Settings, out?: string): { pages: Page[]; pr
       });
     else taken.set(key, page);
   }
-  return { pages, problems };
+  return { pages, problems, leftOut };
 }

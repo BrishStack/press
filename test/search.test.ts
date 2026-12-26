@@ -89,7 +89,38 @@ describe('a search', () => {
   it('needs all the words, in any order, and in any part', () => {
     const guides = { '/a/': '# Tea\n\n## Hot water\n\nWait.', '/b/': '# Water\n\nCold.' };
     expect(find(guides, 'wait water tea')).toEqual(['/a/#hot-water']);
-    expect(find(guides, 'water milk')).toEqual([]);
+    expect(search(open(guides), 'wait water tea', 'en')).toMatchObject({ total: 1, some: false });
+  });
+
+  it('gives what has at least half of the words when nothing has all of them, and says so', () => {
+    const guides = {
+      '/a/': '# Button\n\nPress it. The colour is black.',
+      '/b/': '# Dialog\n\nA button opens it.\n\n## Close\n\nWith a key.',
+      '/c/': '# Table\n\nHow it is, and to do.',
+    };
+    const all = (words: string) => {
+      const { results, total, some } = search(open(guides), words, 'en');
+      expect(total).toBe(results.length);
+      return [some, ...results.map(({ href }) => href)];
+    };
+    expect(all('how do I change the colour of a button')).toEqual([true, '/a/']);
+    expect(all('button dialgo')).toEqual([true, '/a/', '/b/']);
+    // Small words say nothing, so they do not count.
+    expect(all('is it to do dialgo')).toEqual([false]);
+    expect(all('the button of xy')).toEqual([true, '/a/', '/b/']);
+    expect(all('dialgo tabel close')).toEqual([false]);
+    // But they do when there are no others.
+    expect(all('how key')).toEqual([true, '/b/#close', '/c/']);
+    expect(all('dialgo')).toEqual([false]);
+    expect(all('colour button')).toEqual([false, '/a/']);
+  });
+
+  it('marks the words that are there when others are not', () => {
+    expect(text('The kettle is hot.', 'kettle of dialgo')).toBe('The [kettle] is hot.');
+    const [result] = search(open({ '/a/': 'Hot water.\n\n```ts\npour(tea);\n```' }), 'water dialgo', 'en').results;
+    expect(result).toMatchObject({ code: false });
+    const [code] = search(open({ '/a/': 'Hot tea.\n\n```ts\npour(tea);\n```' }), 'pour dialgo', 'en').results;
+    expect(code).toMatchObject({ code: true });
   });
 
   it('puts titles before headings, and headings before text', () => {
@@ -277,6 +308,11 @@ describe('Bangla', () => {
       const other = Object.fromEntries(Object.entries(guides).map(([path, guide]) => [path, guide.normalize(form)]));
       expect(find(other, words, 'bn')[0], form).toBe(page);
     }
+  });
+
+  it('gives what has some of the words of a question', () => {
+    const { results, some } = search(open(guides, 'bn'), 'বাড়ির ঠিকানা কোথায় লিখব', 'bn');
+    expect([some, results.map(({ href }) => href)]).toEqual([true, ['/house/']]);
   });
 
   it('is marked on whole letters', () => {

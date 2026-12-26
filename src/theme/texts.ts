@@ -26,6 +26,8 @@ export const english = {
   /** How many sections were found: `:count` in all, of which `:shown` are shown. */
   results: 'Results: :count',
   bestResults: 'Results: :count. The best :shown are shown.',
+  /** Above the results when none of them has all that was typed. */
+  someResults: 'No section has all of these words. These have some of them.',
   noResults: 'No guide has all of these words. Try fewer words, or only the start of one.',
   /** The keys in the box. */
   searchMove: '↑ ↓ to move',
@@ -87,6 +89,7 @@ const bangla: Texts = {
   searchAgain: 'আবার চেষ্টা করুন',
   results: 'ফলাফল: :count',
   bestResults: 'ফলাফল: :count। সেরা :shownটি দেখানো হচ্ছে।',
+  someResults: 'সব শব্দ একসঙ্গে কোথাও নেই। এগুলোতে কিছু শব্দ আছে।',
   noResults: 'সব শব্দ একসঙ্গে কোনো গাইডে নেই। কম শব্দ লিখুন, বা শব্দের শুধু শুরুটা।',
   searchMove: '↑ ↓ চেপে সরুন',
   searchOpen: 'Enter চেপে খুলুন',

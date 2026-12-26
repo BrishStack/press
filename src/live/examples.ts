@@ -157,3 +157,16 @@ export function changeImports(text: string, language: string, change: (path: str
 
 /** The names that the examples of a source may use without declaring them. */
 export const namesFile = (source: SiteSource): string => join(source.from, 'examples.ts');
+
+/**
+ * Whether such a file declares a module with a `*` that only seems to be the one at `path`. TypeScript takes
+ * `'*\/tea.js'` for a `tea.js` in any folder, but it is the one beside the guide, or above it.
+ */
+export function isGuess(declared: string[], path: string): boolean {
+  const stars = declared.flatMap((name) => {
+    const [start = '', end = ''] = name.split('*');
+    const fits = path.length >= start.length + end.length && path.startsWith(start) && path.endsWith(end);
+    return fits ? path.slice(start.length, path.length - end.length) : [];
+  });
+  return stars.length > 0 && !stars.some((star) => /^[./]*$/.test(star));
+}

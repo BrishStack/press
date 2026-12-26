@@ -104,7 +104,7 @@ const shape = object({
   title: text,
   site,
   base: address,
-  sources: list(object({ from: text, at: address, edit }, ['from', 'at'])),
+  sources: list(object({ from: text, at: address, edit, without: list(text) }, ['from', 'at'])),
   side: record(address, list(object({ text: words, pages: list(text) }, ['text', 'pages']))),
   languages: record(language, object({ name: text, from: text, texts }, ['name'])),
   moved: record(address, target),

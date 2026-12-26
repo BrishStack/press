@@ -17,7 +17,7 @@ npx bspress dev
 `init` writes a small site to start from. With guides in `docs` you do not need it. `dev` shows each guide as soon as you save it, and `npx bspress build` puts the site in `dist`. The guides need no change: they read the same on GitHub.
 
 - Notes, tables, task lists, footnotes, and code with colours for light and dark, file names, marked lines and tabs.
-- Links between guides are checked, with their `#sections`, also between folders of several repositories. A broken one stops the build, with its file and line.
+- Links between guides are checked, with their `#sections`, also between folders of several repositories. A broken one stops the build, with its file and line. Guides that are not for readers can be left out.
 - Live examples: write `live` after the language of a code block, and it runs above its code. Nothing is loaded before the reader comes near it.
 - `bspress check` looks at every example with TypeScript, and at links, pictures and headings, and tells each mistake with its line.
 - Several languages, right to left too. A guide that is not translated yet shows the original, and says so.

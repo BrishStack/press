@@ -24,10 +24,10 @@ export function start(box: HTMLDialogElement, data: PageData[]): void {
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Says how many there are, once the typing stops: a screen reader would begin again with each letter. */
-  const tell = (total: number) => {
-    const { results, best, none } = told.dataset;
+  const tell = (total: number, isPart: boolean) => {
+    const { results, best, none, part } = told.dataset;
     const count = (value: number) => value.toLocaleString(lang);
-    const text = (!input.value.trim() ? '' : !total ? none! : total > links.length ? best! : results!)
+    const text = (!input.value.trim() ? '' : !total ? none! : isPart ? part! : total > links.length ? best! : results!)
       .replace(':count', count(total))
       .replace(':shown', count(links.length));
     clearTimeout(timer);
@@ -39,7 +39,7 @@ export function start(box: HTMLDialogElement, data: PageData[]): void {
   };
 
   const run = () => {
-    const { results, total } = search(index, input.value, lang);
+    const { results, total, some } = search(index, input.value, lang);
     links = results.map(({ title, heading, href, text, code, language }, at) => {
       const link = make('a');
       Object.assign(link, { href, id: `search:${at + 1}`, className: 'hit', role: 'option', tabIndex: -1 });
@@ -59,7 +59,9 @@ export function start(box: HTMLDialogElement, data: PageData[]): void {
     input.removeAttribute('aria-activedescendant');
     current = 0;
     if (links.length) choose(0);
-    tell(total);
+    // The line that says so stands above them.
+    box.toggleAttribute('data-part', some);
+    tell(total, some);
   };
 
   input.addEventListener('input', run);

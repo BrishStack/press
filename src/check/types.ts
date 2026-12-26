@@ -12,7 +12,7 @@ import {
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, extname, join, parse, relative, resolve } from 'node:path';
-import type { Settings, SiteSource } from '../config/index.js';
+import type { Settings } from '../config/index.js';
 import { isInside, toPath } from '../address.js';
 import { fail, type Problem } from '../fail.js';
 import {
@@ -22,6 +22,7 @@ import {
   findSibling,
   foldersOf,
   isAllowed,
+  isGuess,
   namesFile,
   OUTSIDE,
   packageOf,
@@ -117,13 +118,9 @@ async function part(text: string, filename: string): Promise<string> {
     }
 }
 
-/** Whether all that TypeScript could take for this path may be read: for `./a.js` also `a.ts`. */
-function mayImport(settings: Settings, source: SiteSource, path: string): boolean {
-  const folders = foldersOf(settings, source);
-  return ['', '.ts', '.tsx', '.js', '.jsx', '.d.ts'].every((end) =>
-    [path + end, path.replace(/\.[jt]sx?$/, '') + end].every((file) => isAllowed(folders, file)),
-  );
-}
+/** All that TypeScript could take for this path: for `./a.js` also `a.ts`. */
+const filesOf = (path: string) =>
+  ['', '.ts', '.tsx', '.js', '.jsx', '.d.ts'].flatMap((end) => [path + end, path.replace(/\.[jt]sx?$/, '') + end]);
 
 const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
 
@@ -244,6 +241,13 @@ export async function checkTypes(
         if (canRead(text)) texts.set(each, text);
       }
 
+      const names = namesFile(source);
+      const namesText = existsSync(names) ? readFileSync(names, 'utf8') : '';
+      const declared = (findImports(namesText, 'ts') ?? [])
+        .map(({ path }) => path)
+        .filter((path) => path.includes('*'));
+      const folders = foldersOf(settings, source);
+
       function add(path: string, about: Checked): void {
         const { file, example } = about;
         let isOutside = false;
@@ -253,9 +257,14 @@ export async function checkTypes(
           if (sibling && !texts.has(sibling)) return UNREADABLE;
           if (sibling) return `./${toPath(relative(dirname(path), pathOf(sibling)))}`;
           // As Vite has it, one that starts with `/` is in the folder of the settings.
-          const isRoot = to.startsWith('/') && !foldersOf(settings, source).some((each) => isInside(each, to));
+          const isRoot = to.startsWith('/') && !folders.some((each) => isInside(each, to));
           const target = isRoot ? join(settings.folder, to) : resolve(dirname(file), to);
-          if (mayImport(settings, source, target)) return isRoot ? toPath(target) : to;
+          const taken = filesOf(target);
+          if (taken.every((each) => isAllowed(folders, each))) {
+            if (example?.info.check && isGuess(declared, to) && !taken.some((each) => existsSync(each)))
+              tell(about, line, `there is no file "${to}"`);
+            return isRoot ? toPath(target) : to;
+          }
           if (example?.info.check === false) return UNREADABLE;
           tell(about, line, `"${to}" ${OUTSIDE}`);
           isOutside = true;
@@ -265,8 +274,7 @@ export async function checkTypes(
         mkdirSync(dirname(path), { recursive: true });
         files.set(path, about);
       }
-      const names = namesFile(source);
-      if (existsSync(names)) add(mirror(names), { file: names, text: readFileSync(names, 'utf8') });
+      if (namesText) add(mirror(names), { file: names, text: namesText });
       // Without an import or an export, the names of one would be seen by the others.
       // A file that is checked too comes in place of one that is not.
       for (const isChecked of [false, true])

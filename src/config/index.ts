@@ -54,6 +54,7 @@ export interface SiteSource {
   from: string;
   at: string;
   edit: string | undefined;
+  without: string[];
 }
 
 const ENGLISH: Record<string, Language> = { en: { name: 'English' } };
@@ -146,10 +147,10 @@ export async function readConfig(folder: string): Promise<Settings> {
     fail(`${file}: ${(error as Error).message}`);
   }
 
-  const sources = (config.sources ?? [{ from: 'docs', at: '/' }]).map(({ from, at, edit }, index) => {
+  const sources = (config.sources ?? [{ from: 'docs', at: '/' }]).map(({ from, at, edit, without = [] }, index) => {
     const path = resolve(folder, from);
     if (!isFolder(path)) fail(`${file}: "sources[${index}].from": there is no folder "${from}"`);
-    return { from: path, at: decode(at), edit };
+    return { from: path, at: decode(at), edit, without };
   });
   const languages = Object.entries(config.languages ?? ENGLISH).map(([code, about]) => ({
     code,

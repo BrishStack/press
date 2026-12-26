@@ -39,6 +39,7 @@ const Search = ({ texts }: View): Renderable => (
         role="status"
         data-results={texts.results}
         data-best={texts.bestResults}
+        data-part={texts.someResults}
         data-none={texts.noResults}
       />
       <p class="said waiting">{texts.searchLoading}</p>

@@ -24,7 +24,7 @@ describe('settings', () => {
       title: undefined,
       site: '',
       base: '/',
-      sources: [{ from: join(root, 'docs'), at: '/', edit: undefined }],
+      sources: [{ from: join(root, 'docs'), at: '/', edit: undefined, without: [] }],
       side: {},
       languages: [{ code: 'en', name: 'English', from: undefined, texts: english }],
       moved: {},
@@ -83,7 +83,7 @@ describe('settings', () => {
       'ui/a.md': '',
     });
     expect((await readConfig(join(good, 'site'))).sources).toEqual([
-      { from: join(good, 'ui'), at: '/ui/', edit: undefined },
+      { from: join(good, 'ui'), at: '/ui/', edit: undefined, without: [] },
     ]);
   });
 
@@ -102,6 +102,8 @@ describe('settings', () => {
     [{ sources: [{ from: 'docs', at: '/a?b' }] }, '"sources[0].at" must be an address without'],
     [{ sources: [{ from: 'docs', at: '/', edit: 'https://x.y/docs' }] }, '"sources[0].edit" must be'],
     [{ sources: [{ from: 'docs', at: '/', edit: 'javascript::path' }] }, '"sources[0].edit" must be'],
+    [{ sources: [{ from: 'docs', at: '/', without: 'a' }] }, '"sources[0].without" must be a list'],
+    [{ sources: [{ from: 'docs', at: '/', without: [5] }] }, '"sources[0].without[0]" must be a text'],
     [{ base: 'docs' }, '"base" must start with "/"'],
     [{ base: '//evil.example' }, '"base" must be an address without'],
     [{ side: { ui: [] } }, '"side.ui" must start with "/"'],

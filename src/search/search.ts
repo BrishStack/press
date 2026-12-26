@@ -128,18 +128,20 @@ function place(text: string, word: string): Place {
 /** Such as "to", "is" and "на". In other scripts, three letters may say as much as a long word: থিম. */
 const SMALL = /^[a-z\u00e0-\u052f]{1,3}$/;
 
-/** How well a section fits, or 0 when one of the words is not in it. */
-function score({ folded, isStart }: Entry, words: string[], phrase: string): number {
+/** How well a section fits, or 0 when it has fewer of the words than are needed. */
+function score({ folded, isStart }: Entry, words: string[], phrase: string, needed: number): number {
   const { title, heading, text, names } = folded;
   let sum = 0;
   let own = false;
+  let has = 0;
   const hasLong = words.some((word) => !SMALL.test(word));
   for (const word of words) {
     const inTitle = place(title, word).rank;
     const inHeading = place(heading, word).rank;
     const inText = place(text, word).rank;
     const inNames = inTitle || inHeading || inText ? 0 : place(names, word).rank;
-    if (!(inTitle || inHeading || inText || inNames)) return 0;
+    if (inTitle || inHeading || inText || inNames) has++;
+    else if (needed === words.length) return 0;
     own ||= isStart || !!(inHeading || inText || inNames);
     // "right to left" is not about the Toolbar.
     const isSmall = hasLong && SMALL.test(word);
@@ -148,7 +150,7 @@ function score({ folded, isStart }: Entry, words: string[], phrase: string): num
     sum += inTitle * titleWeight + inHeading * headingWeight + inText + inNames / 2;
   }
   // The other sections of a guide do not all come for its title.
-  if (!own) return 0;
+  if (!own || has < needed) return 0;
   if (words.length > 1) {
     // Also "date picker" in `DatePicker`.
     if (title.includes(phrase) || title.includes(words.join(''))) sum += isStart ? 21 : 4;
@@ -224,28 +226,45 @@ function shorten(text: string, folded: string, words: string[], language: string
   return parts;
 }
 
-/**
- * Finds the sections that have all of these words, the best first. The words may be unfinished. It reads through all
- * the text each time, which is fast enough for a thousand pages.
- */
-export function search(index: Entry[], typed: string, language: string): { results: Result[]; total: number } {
-  const words = wordsOf(typed, language);
-  if (!words.length) return { results: [], total: 0 };
+/** The sections that have at least so many of the words, the best first. */
+function rank(index: Entry[], words: string[], needed: number) {
   const phrase = words.join(' ');
-  const found = index
-    .map((entry) => ({ entry, points: score(entry, words, phrase) }))
+  return index
+    .map((entry) => ({ entry, points: score(entry, words, phrase, needed) }))
     .filter(({ points }) => points > 0)
     .sort((a, b) => b.points - a.points);
+}
+
+/**
+ * Finds the sections that have all of these words, the best first. The words may be unfinished. When there is none, as
+ * for a whole question, it gives those with at least half of the words that say something, and `some` is true. It reads
+ * through all the text each time, which is fast enough for a thousand pages.
+ */
+export function search(
+  index: Entry[],
+  typed: string,
+  language: string,
+): { results: Result[]; total: number; some: boolean } {
+  let words = wordsOf(typed, language);
+  let found = words.length ? rank(index, words, words.length) : [];
+  const some = !found.length && words.length > 1;
+  if (some) {
+    const long = words.filter((word) => !SMALL.test(word));
+    if (long.length) words = long;
+    found = rank(index, words, words.length / 2);
+  }
   const results = found.slice(0, MOST).map(({ entry }) => {
     const { title, heading, href, text, names, folded, language: own } = entry;
     const code = words.some(
-      (word) => ![folded.title, folded.heading, folded.text].some((there) => there.includes(word)),
+      (word) =>
+        folded.names.includes(word) &&
+        ![folded.title, folded.heading, folded.text].some((there) => there.includes(word)),
     );
-    const parts = words.length > 1 ? [phrase, ...words] : words;
+    const parts = words.length > 1 ? [words.join(' '), ...words] : words;
     return {
       ...{ title, heading, href, code, language: own },
       text: code ? shorten(names, folded.names, parts, language) : shorten(text, folded.text, parts, language),
     };
   });
-  return { results, total: found.length };
+  return { results, total: found.length, some: some && found.length > 0 };
 }

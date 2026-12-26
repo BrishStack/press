@@ -52,6 +52,13 @@ export function createSite(settings: Settings, pages: Page[]) {
   }
   const grouped = new Map([...sections].map(([key, section]) => [key, group(section)]));
 
+  /** The parts of the site that a page is in: the folder just below its source, and the source. */
+  function partsOf(page: Page | undefined): string[] {
+    if (!page) return [];
+    const { source, folder = '', language } = page;
+    return [`${source.at}/${folder}`, source.at].map((path) => toAddress(`${decode(homeOf.get(language)!)}/${path}`));
+  }
+
   /** The links at the top. A page in the language itself comes before the one that the settings name. */
   function navLinks(code: string, path: string): PageLink[] {
     const links = nav.map(({ text, to }: NavLink) => {
@@ -67,10 +74,14 @@ export function createSite(settings: Settings, pages: Page[]) {
       const href = inSite(target) + (has ? rest : rest.replace(/#.*$/s, ''));
       return { text: say(text, code), href, inside: target };
     });
-    // The one that leads nearest to the page. A first page is only ever itself: everything is below it.
-    const near = links
-      .filter(({ inside }) => inside && (inside === path || (!firsts.has(inside) && path.startsWith(inside))))
-      .sort((a, b) => b.inside.length - a.inside.length)[0];
+    // The one that leads nearest to the page: above it, or else into the same part of the site. The first pages are only
+    // ever themselves: everything is below them.
+    const near = [
+      ...links.map((link) => ({ link, above: link.inside })),
+      ...links.flatMap((link) => partsOf(byPath.get(link.inside)).map((above) => ({ link, above }))),
+    ]
+      .filter(({ link, above }) => above && (link.inside === path || (!firsts.has(above) && path.startsWith(above))))
+      .sort((a, b) => b.above.length - a.above.length)[0]?.link;
     return links.map((link) => ({
       text: link.text,
       href: link.href,

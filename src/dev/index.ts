@@ -14,6 +14,7 @@ import type { Files } from '../build/write.js';
 import { readConfig, type Settings } from '../config/index.js';
 import { explain } from '../fail.js';
 import { live } from './live.js';
+import { freePort } from './port.js';
 import { guard, send, sendFile } from './send.js';
 
 export interface ServeOptions {
@@ -65,6 +66,7 @@ export async function dev(
   folder: string,
   { port, host, print, error }: ServeOptions & { print: (text: string) => void; error: (text: string) => void },
 ): Promise<Served> {
+  const free = await freePort(port, host);
   // As in a build, guides in there are not read.
   const out = realPath(resolve(folder, 'dist'));
   let settings: Settings | undefined;
@@ -74,7 +76,7 @@ export async function dev(
   const server = await createServer({
     ...viteOptions,
     server: {
-      port,
+      port: free,
       host,
       watch: {
         followSymlinks: false,

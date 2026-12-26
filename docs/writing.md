@@ -48,6 +48,8 @@ On the site they lead to the page. This also works between [sources](settings.md
 
 A link to a file that is no guide leads to the repository, when the source has [`edit`](settings.md#sources).
 
+A guide in another repository can be linked to by its whole address on GitHub. When it is on the site too, the link [leads to its page](settings.md#sources).
+
 A link that starts with `/` is an address of the site, such as `/start/cups`. GitHub does not know these.
 
 A whole address in a text, such as https://example.com, becomes a link by itself.
@@ -242,6 +244,16 @@ declare global {
 }
 ```
 
+A file that an example imports, but that you leave to the reader, is declared with `*/` in place of `./`:
+
+```ts examples.ts check=no
+declare module '*/teapot.js' {
+  export const pour: () => void;
+}
+```
+
+An example can then import `./teapot.js` or `../teapot.js`. From another folder, such as `./pots/teapot.js`, it is a mistake, unless that file is there. For that one, declare `*/pots/teapot.js`.
+
 This is for the check only. A live example runs in the browser, so it needs the real thing.
 
 A block that is wrong on purpose, or for another tool, gets `check=no`.
@@ -258,7 +270,7 @@ This checks first, and builds only when nothing is wrong. Under each live exampl
 
 Every guide can be searched, with nothing to set up. Readers press `/`, `Ctrl+K` or `Cmd+K`, or the button at the top, and type. The arrow keys choose a result, `Enter` opens it, and `Ctrl+Enter` or `Cmd+Enter` opens it in a new tab.
 
-A result is a section: the text from one heading to the next. So short sections with clear headings are found best. All the words must be in the section, its heading or the title of the guide. A word in a title counts most, then one in a heading. The last word may be unfinished, and capitals and accents make no difference. In Bangla, a letter such as ড় is found in either way of typing it.
+A result is a section: the text from one heading to the next. So short sections with clear headings are found best. All the words must be in the section, its heading or the title of the guide. When no section has them all, as with a whole question, the search shows those with at least half of the words, and a line above them says so. Short words such as "how" and "the" do not count then. A word in a title counts most, then one in a heading. The last word may be unfinished, and capitals and accents make no difference. In Bangla, a letter such as ড় is found in either way of typing it.
 
 Words are matched as they are written: when a guide only says "dialog", neither the plural "dialogs" nor a typo such as "dialgo" finds it. Fewer letters find more.
 

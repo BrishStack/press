@@ -117,6 +117,52 @@ describe('bspress', () => {
   });
 });
 
+/** A server on one address of this computer only, or nothing when it has no such address. */
+async function occupy(host: string, port = 0) {
+  const server = createServer((socket) => socket.end()).listen(port, host);
+  return (await Promise.race([once(server, 'listening'), once(server, 'error').catch(() => ['no'])])).length
+    ? undefined
+    : server;
+}
+
+describe('a port that another program has on one address only', () => {
+  it.each([
+    ['dev', '127.0.0.1', 'localhost'],
+    ['dev', '::1', 'localhost'],
+    ['preview', '127.0.0.1', 'localhost'],
+    ['preview', '::1', 'localhost'],
+    ['dev', '127.0.0.1', '0.0.0.0'],
+    ['dev', '127.0.0.1', '::'],
+  ])('is taken: %s, with %s taken, on %s', async (command, address, host) => {
+    const other = await occupy(address);
+    if (!other) return;
+    const { port } = other.address() as AddressInfo;
+    // The next one is not free either.
+    const next = await occupy(address === '::1' ? '127.0.0.1' : '::1', port + 1);
+    try {
+      const root = folder({ 'docs/index.md': '# A' });
+      await run(root, 'build');
+      const { text } = await run(root, command, '--port', String(port), '--host', host);
+      expect(text).toContain(`Port ${port} is taken, so this is the next free one.\nThe site is at http://localhost:`);
+      for (const taken of next ? [port, port + 1] : [port]) expect(text).not.toContain(`localhost:${taken}/`);
+    } finally {
+      other.close();
+      next?.close();
+    }
+  });
+
+  it('is told when it was the last one', async () => {
+    const last = await occupy('127.0.0.1', 65_535);
+    try {
+      const { code, text } = await run(folder({ 'docs/index.md': '# A' }), 'dev', '--port', '65535');
+      expect(code).toBe(1);
+      expect(text).toContain('no port from 65535 on is free');
+    } finally {
+      last?.close();
+    }
+  });
+});
+
 describe('bspress init', () => {
   const made = ['docs/first-guide.md', 'docs/index.md', 'package.json', 'press.config.ts'];
   const files = (root: string) =>

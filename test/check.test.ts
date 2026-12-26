@@ -133,6 +133,32 @@ describe('bspress check', () => {
     ]);
   });
 
+  it('knows a module that a folder declares only by the name it has there', async () => {
+    const declared = ['*/App.js', '*/lib/pot.js', '*.tea'].map(
+      (name) => `declare module '${name}' {\n  export const App: number;\n}\n`,
+    );
+    const names = ['./App.js', '../App.js', './lib/pot.js', './real.tea', './real.js', './beside.js'];
+    const wrong = ['./typo/App.js', './pot.js', './nope.tea', '/lib/App.js'];
+    const imports = (list: string[]) => list.map((name) => `import { App } from '${name}';\nApp;`);
+    const { problems } = await check({
+      'docs/examples.ts': declared.join(''),
+      'docs/deep/index.md': `# A\n\n${imports([...names, ...wrong])
+        .map((code) => fence(code, 'ts'))
+        .join(
+          '',
+        )}\n${fence('export const App = 1;', 'ts beside.js')}\n${fence(`import './nope/App.js';`, 'ts check=no')}`,
+      'docs/deep/real.tea': '',
+      'docs/deep/real.ts': 'export const App = 1;',
+    });
+    expect(problems).toEqual([
+      'docs/deep/index.md:28 there is no file "./typo/App.js"',
+      // Not declared under that name at all.
+      expect.stringMatching(/^docs\/deep\/index.md:32 Cannot find module '.\/pot.js'/),
+      'docs/deep/index.md:36 there is no file "./nope.tea"',
+      'docs/deep/index.md:40 there is no file "/lib/App.js"',
+    ]);
+  });
+
   it('leaves a block out that says check=no', async () => {
     expect((await check({ 'docs/index.md': `# A\n\n${fence('nope(', 'ts check=no')}` })).code).toBe(0);
   });

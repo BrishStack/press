@@ -118,6 +118,86 @@ describe('the links at the top', () => {
     for (const other of ['uix/index.html', '404.html']) expect(top(read(other)).join()).not.toMatch(/ (page|true)\b/);
   });
 
+  const at = (page: string, read: (path: string) => string) =>
+    top(read(page)).flatMap((link) => (/^(\S+) .* (page|true)$/.exec(link) ?? []).slice(1).join(' ') || []);
+
+  it('mark all pages of the source that they lead into', async () => {
+    const { read } = await make(
+      {
+        ...{ 'g/index.md': '', 'g/start.md': '', 'g/start/one.md': '', 'g/bn/index.md': '', 'g/other.md': '' },
+        ...{ 'ui/button.md': '', 'ui/select.md': '', 'ui/bn/select.md': '', 'ui/deep/a.md': '' },
+        ...{ 'js/index.md': '', 'js/dom.md': '', 'more/x.md': '' },
+      },
+      {
+        sources: [
+          { from: 'g', at: '/' },
+          { from: 'ui', at: '/ui' },
+          { from: 'js', at: '/js' },
+          { from: 'more', at: '/uix' },
+        ],
+        languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } },
+        nav: [
+          { text: 'Start', to: '/start' },
+          { text: 'Ui', to: '/ui/button' },
+          { text: 'Js', to: '/js' },
+        ],
+      },
+    );
+    for (const [page, marked] of [
+      ['ui/button', ['Ui page']],
+      ['ui/select', ['Ui true']],
+      ['ui/deep/a', ['Ui true']],
+      ['bn/ui/button', ['Ui page']],
+      ['bn/ui/select', ['Ui true']],
+      ['js', ['Js page']],
+      ['js/dom', ['Js true']],
+      ['start', ['Start page']],
+      ['start/one', ['Start true']],
+      // The first page and what is beside it are in no part.
+      ...['.', 'bn', 'other', 'bn/other', 'uix/x'].map((name) => [name, []] as const),
+    ] as const)
+      expect(at(`${page}/index.html`, read), page).toEqual(marked);
+    expect(at('404.html', read)).toEqual([]);
+  });
+
+  it('mark all pages of the folder that they lead into, the nearest first', async () => {
+    const { read } = await make(
+      {
+        'docs/index.md': '',
+        'docs/top.md': '',
+        'docs/a/one.md': '',
+        'docs/a/two.md': '',
+        'docs/a/in/x.md': '',
+        'docs/a/three.md': '',
+      },
+      {
+        nav: [
+          { text: 'One', to: '/a/one' },
+          { text: 'Two', to: '/a/two' },
+          { text: 'Deep', to: '/a/in/x' },
+        ],
+      },
+    );
+    expect(at('a/one/index.html', read)).toEqual(['One page']);
+    expect(at('a/two/index.html', read)).toEqual(['Two page']);
+    expect(at('a/in/x/index.html', read)).toEqual(['Deep page']);
+    // All three lead beside it: the first one.
+    expect(at('a/three/index.html', read)).toEqual(['One true']);
+    expect(at('top/index.html', read)).toEqual([]);
+  });
+
+  it('mark the one that is above a page before one beside it', async () => {
+    const { read } = await make(files, {
+      nav: [
+        { text: 'A', to: '/ui/a' },
+        { text: 'Parts', to: '/ui' },
+      ],
+    });
+    expect(at('ui/index.html', read)).toEqual(['Parts page']);
+    const more = await make({ ...files, 'docs/ui/b.md': '' }, { nav: [{ text: 'A', to: '/ui/a' }, nav[1]!] });
+    expect(at('ui/b/index.html', more.read)).toEqual(['Parts true']);
+  });
+
   it('are in the menu too', async () => {
     const { read } = await make({ ...files, 'docs/ui/a.md': '# A' }, { nav });
     expect(links(side(read('index.html')))).toContain('Parts /ui/');

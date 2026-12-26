@@ -47,12 +47,29 @@ Without it everything else works.
 | `from` | the folder, as seen from the settings file |
 | `at` | the address its guides get |
 | `edit` | where a guide is edited, with `:path` for the file. Every guide then has a link to it, but for those with `home: true` |
+| `without` | [guides that are not on the site](#leave-guides-out) |
 
 With `edit`, a link from a guide to another file of its repository, such as `../README.md`, leads to that file on GitHub. The address needs `/edit/`, the branch, and `:path` at its end.
+
+It works the other way too: a link to a guide of the site by its address on GitHub, such as `https://github.com/me/cups/blob/main/docs/small.md#size`, leads to its page. So guides of several repositories can link to each other, and read well on GitHub. The `#section` must be there. An address with a line, such as `#L10`, or with a `?`, still leads to GitHub.
 
 Two guides cannot have the same address. The build stops and names both.
 
 The list at the side shows the guides of one source. Lead from one source to another with [`nav`](#nav).
+
+### Leave guides out
+
+```ts
+import { defineConfig } from '@brishstack/press';
+
+export default defineConfig({
+  sources: [{ from: 'docs', at: '/cups', without: ['releasing', 'decisions'] }],
+});
+```
+
+Some guides are only for people who change the project. Name them in `without`, as in [`side`](#side): `releasing` is `releasing.md`, and `decisions` is that folder with all in it. `decisions/index` is only the page of the folder. They are left out in every language, and are nowhere on the site: not in a list, the search or `llms.txt`. `bspress check` does not look at them. A name that fits nothing stops the build.
+
+A link to such a guide leads to its file on GitHub. That needs `edit`. Without it the build stops and names the link.
 
 ## `side`
 
@@ -116,7 +133,7 @@ export default defineConfig({
 });
 ```
 
-Your editor lists the names. `untranslated` is the line above a guide that is not translated. In `checked`, `:packages` is the place of the packages. In `results` and `bestResults`, `:count` is the number of results, and `:shown` how many of them are shown. The `text` of a group or a link can be given for each language too: `{ en: 'Forms', bn: 'ফর্ম' }`.
+Your editor lists the names. `untranslated` is the line above a guide that is not translated. In `checked`, `:packages` is the place of the packages. In `results` and `bestResults`, `:count` is the number of results, and `:shown` how many of them are shown. `someResults` is the line above results that have only some of the words. The `text` of a group or a link can be given for each language too: `{ en: 'Forms', bn: 'ফর্ম' }`.
 
 ## `moved`
 
@@ -147,6 +164,8 @@ export default defineConfig({
 ```
 
 The links at the top of every page. An address of this site must be there. A page in another language leads to that page in its own language, when there is one, and to the `#section` when that page has it too.
+
+A link is marked on the page it leads to, and on all pages in the same part of the site: those below its address, in the same folder of a source, or in the same source. So `/cups/small` stands for all of `/cups`. When several links fit, the nearest one is marked, then the first. A link to a page right below `/` stands for that page and those below it.
 
 ## `picture`
 

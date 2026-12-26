@@ -12,6 +12,8 @@ export interface Source {
   at: string;
   /** Where a guide is edited, such as `https://github.com/me/tea/edit/main/docs/:path`. */
   edit?: string;
+  /** Guides that are not on the site, or folders of them, such as `releasing`: names as in `side`. */
+  without?: string[];
 }
 
 export interface SideGroup {

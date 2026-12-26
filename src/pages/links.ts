@@ -3,7 +3,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { decode, isInside, realPath, toAddress } from '../address.js';
 import type { Settings, SiteSource } from '../config/index.js';
 import type { Target } from '../markdown/index.js';
-import { isIndex, type Page, place } from './find.js';
+import { isIndex, type LeftOut, type Page, place } from './find.js';
 import { firstPages } from './site.js';
 import { pictureSize, pictureType } from './picture.js';
 
@@ -19,15 +19,22 @@ function schemeOf(href: string): string | undefined {
   return /^([a-z][a-z\d+.-]*):/i.exec(href.replace(/[\u0000-\u0020\u007f-\u00a0]/g, ''))?.[1]?.toLowerCase();
 }
 
-/** Where a file of the repository is shown, told by the address where the guides are edited. */
-function hostAddress({ from, edit }: SiteSource, file: string): string | undefined {
+/** Where the repository of a source is shown, and its guides there, told by the address where these are edited. */
+function hostOf({ edit }: SiteSource): { root: string; guides: string } | undefined {
   // The repository starts after `edit` and the name of the branch.
   const [, host, branch, folder] = /^(https?:\/\/[^?#]+?\/)edit\/([^/?#]+\/)([^?#]*):path$/.exec(edit ?? '') ?? [];
   if (!host) return undefined;
-  const path = relative(from, file).split(/[\\/]/).map(encodeURIComponent).join('/');
-  const root = new URL(`${host}blob/${branch}`).href;
-  const { href } = new URL(root + folder + path);
-  return href.startsWith(root) ? href : undefined;
+  const root = `${host}blob/${branch}`;
+  return { root: new URL(root).href, guides: new URL(root + folder).href };
+}
+
+/** Where a file of the repository is shown. */
+function hostAddress(source: SiteSource, file: string): string | undefined {
+  const host = hostOf(source);
+  if (!host) return undefined;
+  const path = relative(source.from, file).split(/[\\/]/).map(encodeURIComponent).join('/');
+  const { href } = new URL(host.guides + path);
+  return href.startsWith(host.root) ? href : undefined;
 }
 
 const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false;
@@ -36,7 +43,11 @@ const isFile = (path: string) => statSync(path, { throwIfNoEntry: false })?.isFi
  * Finds the address of every link and picture, and keeps which pictures the site needs. `out` is its folder. `onOutside`
  * hears of each file outside the sources that a guide links to, also of one that is not there.
  */
-export function createLinks(settings: Settings, pages: Page[], out?: string, onOutside?: (file: string) => void) {
+export function createLinks(
+  settings: Settings,
+  pages: Page[],
+  { out, onOutside, leftOut = [] }: { out?: string; onOutside?: (file: string) => void; leftOut?: LeftOut[] } = {},
+) {
   const { base, folder, site } = settings;
   const main = settings.languages[0]!.code;
   const show = (file: string) => relative(folder, file);
@@ -58,6 +69,7 @@ export function createLinks(settings: Settings, pages: Page[], out?: string, onO
     add(page.file, page);
     if (isIndex(page.file)) add(dirname(page.file), page);
   }
+  const byLeftOut = new Map(leftOut.map((each) => [each.file.normalize('NFC'), each]));
   const pictures = new Map<string, string>();
   const taken = new Map<string, { path: string; file: string; real: string }>();
   const sizes = new Map<string, Answer>();
@@ -97,6 +109,35 @@ export function createLinks(settings: Settings, pages: Page[], out?: string, onO
     return undefined;
   }
 
+  /** The guide that is left out, for a translation also the original of one that is not there. */
+  function findLeftOut(file: string, { language, source: own }: Page): LeftOut | undefined {
+    const there = byLeftOut.get(file.normalize('NFC'));
+    if (there || language === main) return there;
+    for (const source of [own, ...settings.sources]) {
+      const { rest } = place(settings, source, file);
+      const original = byLeftOut.get(join(source.from, rest).normalize('NFC'));
+      if (original?.source === source) return original;
+    }
+    return undefined;
+  }
+
+  const hosts = settings.sources.map((source) => ({ source, guides: hostOf(source)?.guides }));
+  /** The page of a guide by its address in the repository, for one that is read there too. */
+  function hosted(href: string, language?: string): Answer | undefined {
+    if (!URL.canParse(href)) return undefined;
+    const url = new URL(href);
+    // With a question or a line, it is the file that is meant.
+    if (url.search || /^#L\d/.test(url.hash)) return undefined;
+    const [address = ''] = url.href.split('#');
+    for (const { source, guides } of hosts) {
+      if (!guides || !address.startsWith(guides)) continue;
+      const file = join(source.from, decode(address.slice(guides.length)));
+      const page = byFile.get(file.normalize('NFC'))?.find((each) => each.source === source);
+      if (page) return toOwn(page, href.replace(/^[^#]*/, ''), language);
+    }
+    return undefined;
+  }
+
   /** Takes a picture into the site. */
   function copy(page: Page, file: string): Answer {
     const { rest, address } = place(settings, page.source, file);
@@ -131,11 +172,14 @@ export function createLinks(settings: Settings, pages: Page[], out?: string, onO
 
   function link(from: Page, href: string): Answer {
     const scheme = schemeOf(href);
-    if (scheme) return ALLOWED.includes(scheme) ? { href } : { problem: `a link to "${scheme}:" is not allowed` };
-    if (!href) return { problem: 'a link leads nowhere' };
-    if (href.startsWith('//')) return { href };
     // What stands in for a translation leads on to others in its own language.
     const language = from.original && from.language;
+    if (scheme)
+      return ALLOWED.includes(scheme)
+        ? (hosted(href, language) ?? { href })
+        : { problem: `a link to "${scheme}:" is not allowed` };
+    if (!href) return { problem: 'a link leads nowhere' };
+    if (href.startsWith('//')) return { href };
     if (href.startsWith('/')) return address(href, language);
 
     const [, path = '', rest = ''] = /^([^?#]*)(.*)$/s.exec(href)!;
@@ -146,6 +190,15 @@ export function createLinks(settings: Settings, pages: Page[], out?: string, onO
     if (page) return toOwn(page, rest, language);
     const untranslated = findUntranslated(file, from);
     if (untranslated) return toPage(untranslated, rest, false);
+    const left = findLeftOut(file, from);
+    if (left) {
+      const there = hostAddress(left.source, left.file);
+      return there
+        ? { href: there + rest }
+        : {
+            problem: `"${decode(path)}" is left out by "without". With "edit" in its source, the link leads to its file`,
+          };
+    }
     if (!isInside(from.source.from, file)) onOutside?.(file);
     if (!existsSync(file) || isMisspelt(file)) return { problem: `there is no "${decode(path)}"` };
     if (isFile(file) && pictureType(file) && isInside(from.source.from, file)) return copy(from, file);
@@ -157,7 +210,7 @@ export function createLinks(settings: Settings, pages: Page[], out?: string, onO
   }
 
   /** A guide that is there, but under other capitals: some disks find it, GitHub and the site do not. */
-  const names = new Set([...byFile.keys()].map((file) => file.toLowerCase()));
+  const names = new Set([...byFile.keys(), ...byLeftOut.keys()].map((file) => file.toLowerCase()));
   const isMisspelt = (file: string) => names.has(file.normalize('NFC').toLowerCase());
 
   function picture(from: Page, href: string): Answer {

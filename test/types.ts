@@ -6,7 +6,7 @@ const config: Config = defineConfig({
   title: 'Tea',
   site: 'https://tea.example',
   base: '/tea',
-  sources: [{ from: 'guide', at: '/', edit: 'https://github.com/a/b/edit/main/guide/:path' }],
+  sources: [{ from: 'guide', at: '/', edit: 'https://github.com/a/b/edit/main/guide/:path', without: ['inside'] }],
   side: { '/': [{ text: 'Start', pages: ['first'] }] },
   languages: {
     en: { name: 'English' },
@@ -24,6 +24,8 @@ defineConfig({ sources: 'docs' });
 defineConfig({ sourcs: [] });
 // @ts-expect-error `at` is missing
 defineConfig({ sources: [{ from: 'docs' }] });
+// @ts-expect-error a list, not a name
+defineConfig({ sources: [{ from: 'docs', at: '/', without: 'inside' }] });
 // @ts-expect-error what the picture shows is missing
 defineConfig({ picture: { from: './share.png' } });
 // @ts-expect-error no such part

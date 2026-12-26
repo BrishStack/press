@@ -13,5 +13,6 @@ for (const name of readdirSync(from, { recursive: true })) {
   const target = join(to, name.replace(/tsx?$/, 'js'));
   const { code } = transform(readFileSync(filename, 'utf8'), { filename, generate: 'server', stripTypes: true });
   mkdirSync(dirname(target), { recursive: true });
-  writeFileSync(target, `${code}\n`);
+  // The command must be one that may run, for a site beside this folder that links to it.
+  writeFileSync(target, `${code}\n`, { mode: name === 'cli.ts' ? 0o755 : 0o644 });
 }

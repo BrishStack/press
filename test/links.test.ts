@@ -22,6 +22,7 @@ const files = {
   'guide/bn/pic.png': png(5, 6) as unknown as string,
   'b/README.md': '# B',
   'b/ui/docs/button.md': '# Button',
+  'b/ui/docs/a cup.md': '# A cup',
   'b/ui/docs/ex ample.ts': '',
   'b/top.png': png(1, 1) as unknown as string,
 };
@@ -98,6 +99,41 @@ describe('links between guides', () => {
     ['\u0001java\tscript:x', 'a link to "javascript:" is not allowed'],
   ])('says what is wrong with %j', async (href, problem) => {
     expect((await links()).link('/', href).problem).toContain(problem);
+  });
+});
+
+describe('addresses of the place of a source', () => {
+  const ON = 'https://github.com/a/b/blob/main/ui/docs';
+
+  it.each([
+    [`${ON}/button.md`, '/ui/button/'],
+    [`${ON}/button.md#button`, '/ui/button/#button'],
+    [`${ON}/button.md#`, '/ui/button/#'],
+    [`${ON}/../docs/a%20cup.md`, '/ui/a%20cup/'],
+    ['HTTPS://GitHub.com/a/b/blob/main/ui/docs/button.md', '/ui/button/'],
+    // Not a guide, not of that source, or asked for as something else.
+    ...[
+      `${ON}/ex%20ample.ts`,
+      `${ON}/nope.md`,
+      `${ON}/button.md/x`,
+      `${ON}/button.md?plain=1`,
+      `${ON}/button.md#L3-L5`,
+      `${ON}/..%2f..%2fREADME.md`,
+      'https://github.com/a/b/blob/main/README.md',
+      'https://github.com/a/b/blob/next/ui/docs/button.md',
+      'https://github.com/a/b/edit/main/ui/docs/button.md',
+      'https://github.com/a/b',
+      'https://github.com/x/b/blob/main/ui/docs/button.md',
+      'https://github.com:x/a',
+    ].map((href) => [href, href]),
+  ])('lead to the page when there is one: %s', async (href, expected) => {
+    for (const from of ['/', '/ui/button/']) expect((await links()).link(from!, href!)).toEqual({ href: expected });
+  });
+
+  it('must name a section that is there', async () => {
+    expect((await links()).link('/', `${ON}/button.md#nope`).problem).toBe(
+      'there is no section "#nope" in b/ui/docs/button.md',
+    );
   });
 });
 
