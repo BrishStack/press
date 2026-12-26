@@ -29,7 +29,7 @@ const Languages = (view: View): Renderable => (
         <span class="uppercase">{view.language}</span>
         <Icon of={chevronDown} />
       </summary>
-      <ul class="absolute end-0 top-full z-20 mt-1.5 min-w-44 rounded-panel rounded-se-[min(var(--radius-panel),var(--radius-corner))] border border-line bg-surface p-1.5 shadow-lg">
+      <ul class="absolute end-0 top-full z-20 mt-1.5 min-w-44 rounded-panel rounded-se-[min(var(--radius-panel),calc(var(--radius-corner)_+_max(0px,var(--radius-corner)_-_var(--radius-control)_+_0.01px)*9999))] border border-line bg-surface p-1.5 shadow-lg">
         <For each={view.languages}>
           {(each) => (
             <li>
