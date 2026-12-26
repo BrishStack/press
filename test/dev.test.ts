@@ -330,23 +330,27 @@ describe('what is kept from the last drawing', () => {
 
 describe('two saves close together', () => {
   // Another process: drawing holds this one up, and the second save must not wait for it.
-  const saveTwice = (file: string, half: string, whole: string) =>
+  const saveTwice = (file: string, half: string, whole: string, guide = '') =>
     execFile(process.execPath, [
       '-e',
-      `const [, file, half, whole] = process.argv, fs = require('fs');
+      `const [, file, half, whole, guide] = process.argv, fs = require('fs');
       fs.writeFileSync(file, half);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60);
-      fs.writeFileSync(file, whole);`,
-      ...[file, half, whole],
+      const wait = (time) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, time);
+      wait(60);
+      fs.writeFileSync(file, whole);
+      if (guide) wait(15), fs.writeFileSync(guide, '# Another');`,
+      ...[file, half, whole, guide],
     ]);
 
   it.each([
-    ['docs/p0.md', (text: string) => `# ${text}`, '<h1'],
-    ['press.config.js', (text: string) => settings({ title: text }), '<title'],
-    ['lib/name.js', (text: string) => `export const title = '${text}';`, '<title'],
+    ['docs/p0.md', (text: string) => `# ${text}`, '<h1', ''],
+    ['press.config.js', (text: string) => settings({ title: text }), '<title', ''],
+    ['lib/name.js', (text: string) => `export const title = '${text}';`, '<title', ''],
+    // A guide right after it, as with "save all" or another branch of git.
+    ['press.config.js', (text: string) => settings({ title: text }), '<title', 'docs/p1.md'],
   ])(
     'show the second one of %s',
-    async (name, make, tag) => {
+    async (name, make, tag, guide) => {
       const config = name === 'lib/name.js' ? `export { default } from './lib/site.js';` : settings({ title: 'Tea' });
       const root = folder({
         ...Object.fromEntries(Array.from({ length: 150 }, (_, at) => [`docs/p${at}.md`, `# Page ${at}\n\nText.`])),
@@ -357,7 +361,7 @@ describe('two saves close together', () => {
       const { get } = await start(root);
       const lost: number[] = [];
       for (let at = 0; at < 12; at++) {
-        saveTwice(join(root, name), make(`Half ${at}.`), make(`Whole ${at}.`));
+        saveTwice(join(root, name), make(`Half ${at}.`), make(`Whole ${at}.`), guide && join(root, guide));
         const shown = async () => {
           const { body } = await get('/p0/');
           return body.slice(body.indexOf(tag)).includes(`Whole ${at}.`);

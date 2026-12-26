@@ -115,7 +115,12 @@ export async function dev(
   const timeOf = (path: string) => statSync(path, { throwIfNoEntry: false })?.mtimeMs;
 
   async function redraw(isSecond = false): Promise<void> {
-    for (const path of touched.keys()) touched.set(path, timeOf(path));
+    for (const [path, time] of touched) {
+      const now = timeOf(path);
+      // Another file brought us here before the watcher was asked once more, and the settings are newer than we read.
+      if (time !== undefined && time !== now && isSettings(path)) stale = true;
+      touched.set(path, now);
+    }
     let now: string;
     try {
       if (stale) {
