@@ -29,7 +29,7 @@ const Languages = (view: View): Renderable => (
         <span class="uppercase">{view.language}</span>
         <Icon of={chevronDown} />
       </summary>
-      <ul class="absolute end-0 top-full z-20 mt-1.5 min-w-44 rounded-panel rounded-se-corner border border-line bg-surface p-1.5 shadow-lg">
+      <ul class="absolute end-0 top-full z-20 mt-1.5 min-w-44 rounded-panel rounded-se-[min(var(--radius-panel),var(--radius-corner))] border border-line bg-surface p-1.5 shadow-lg">
         <For each={view.languages}>
           {(each) => (
             <li>
@@ -108,7 +108,7 @@ export const Header = (view: View): Renderable => (
           <NavLinks links={view.nav} class="flex flex-wrap gap-x-5.5 text-[.9375rem]" />
         </nav>
       </Show>
-      <div class="ms-auto flex items-center gap-2.5">
+      <div class="ms-auto flex flex-wrap items-center justify-end gap-2.5">
         <SearchButton {...view} />
         <Languages {...view} />
         <ThemeButton {...view} />
