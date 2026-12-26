@@ -127,7 +127,9 @@ describe('bspress dev', () => {
       'docs/index.md': '# A\n\n![p](p.png)',
       'docs/p.png': png(1, 1),
       'lib/name.ts': `export const name = 'Tea';`,
-      'press.config.ts': `import { name } from './lib/name.ts';\nexport default { title: name, theme: 't.css', parts: { Pager: () => name } };`,
+      'press.config.ts': `import { name } from './lib/name.ts';\nexport default { title: name, theme: 't.css', codeTheme: { light: 'c.json', dark: 'c.json' }, parts: { Pager: () => name } };`,
+      'docs/code.md': '```js\n// tea\n```',
+      'c.json': '{ "tokenColors": [{ "scope": "comment", "settings": { "foreground": "#a1a2a3" } }] }',
       't.css': '@theme { --color-primary: #111112; }',
     });
     const { shows, write } = await start(root);
@@ -139,6 +141,10 @@ describe('bspress dev', () => {
     await shows('/', 'Milk</main>');
     write('t.css', '@theme { --color-primary: #212223; }');
     await shows('/assets/press.css', '#212223');
+    await shows('/code/', 'k-a1a2a3-a1a2a3');
+    write('c.json', '{ "tokenColors": [{ "scope": "comment", "settings": { "foreground": "#b1b2b3" } }] }');
+    await shows('/code/', 'k-b1b2b3-b1b2b3');
+    await shows('/assets/press.css', '#b1b2b3');
     rmSync(join(root, 't.css'));
     await shows('/', '"theme": there is no file "t.css"', 500);
     write('press.config.ts', `export default { base: '/new' };`);

@@ -480,3 +480,26 @@ Underlined
     expect((await draw('&nbsp;\\[ ] a')).markdown).toBe('\\[ ] a\n');
   });
 });
+
+describe('a theme for code of your own', () => {
+  const themeOf = (comment: string, ink: string) => ({
+    name: 'The same name',
+    colors: { 'editor.foreground': ink },
+    tokenColors: [{ scope: ['comment'], settings: { foreground: comment, fontStyle: 'italic' } }],
+  });
+  it('gives its colours, for light and for dark', async () => {
+    const colours = await createColours({ light: themeOf('#112233', '#000000'), dark: themeOf('#445566', '#ffffff') });
+    await colours.load('js');
+    expect(colours.lines('tea; // green', 'js')).toEqual([
+      [
+        { text: 'tea; ', name: '' },
+        { text: '// green', name: 'k-112233-445566-1' },
+      ],
+    ]);
+    expect(colours.css()).toBe('.k-112233-445566-1{color:light-dark(#112233,#445566);font-style:italic}');
+    // Those of the other sites of the same run stay as they are.
+    const usual = await createColours();
+    await usual.load('js');
+    expect(usual.lines('// green', 'js')[0]![0]!.name).toBe('k-59636e-9198a1');
+  });
+});

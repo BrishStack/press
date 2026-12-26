@@ -105,7 +105,7 @@ export async function createDrawing(
 ): Promise<(hasNew?: boolean) => Promise<Site>> {
   const { folder } = settings;
   // Keeps the colours of code that is gone, which no page uses: `build` draws only once.
-  const colours = await createColours();
+  const colours = await createColours(settings.codeTheme);
   const before = new Map<string, Drawn>();
   /** The page around each guide, as it was last drawn. */
   const bodies = new Map<string, { key: string; body: string; classes: Set<string> }>();

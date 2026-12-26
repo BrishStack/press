@@ -50,10 +50,34 @@ describe('settings', () => {
       'docs/a.md': '',
       'name.ts': `export const title = 'Tea';`,
       'theme.css': '',
-      'press.config.ts': `import { title } from './name.ts';\nexport default { title, theme: 'theme.css' };`,
+      'day.json': '{ "tokenColors": [] }',
+      'night.json': '{ "tokenColors": [] }',
+      'press.config.ts': `import { title } from './name.ts';\nexport default { title, theme: 'theme.css', codeTheme: { light: 'day.json', dark: 'night.json' } };`,
     });
-    const names = ['name.ts', 'press.config.ts', 'theme.css'];
+    const names = ['day.json', 'name.ts', 'night.json', 'press.config.ts', 'theme.css'];
     expect((await readConfig(root)).files.sort()).toEqual(names.map((name) => join(root, name)));
+  });
+
+  it('says what is wrong with a theme for code', async () => {
+    const rule = (foreground: string) =>
+      JSON.stringify({ tokenColors: [{ scope: 'comment', settings: { foreground } }] });
+    for (const [text, message] of [
+      ['{ // no', 'is not JSON'],
+      ['[]', 'has no list "tokenColors"'],
+      ['{ "tokenColors": "./more.tmTheme" }', 'has no list "tokenColors"'],
+      ['{ "include": "./more.json", "tokenColors": [] }', 'has an "include"'],
+      [rule('red;}'), '"red;}" is not a colour such as "#224bb2"'],
+      ['{ "colors": { "editor.foreground": "x" }, "tokenColors": [] }', '"x" is not a colour'],
+    ] as const) {
+      const root = folder({
+        'docs/a.md': '',
+        'day.json': rule('#123'),
+        'night.json': text,
+        'press.config.js': settings({ codeTheme: { light: './day.json', dark: './night.json' } }),
+      });
+      await expect(readConfig(root), text).rejects.toThrow(`"codeTheme.dark": "./night.json" `);
+      await expect(readConfig(root), text).rejects.toThrow(message);
+    }
   });
 
   it('reads the picture for other sites, and says when it is damaged', async () => {
@@ -148,6 +172,9 @@ describe('settings', () => {
     [{ nav: [{ text: null, to: '/' }] }, '"nav[0].text" must be an object'],
     [{ theme: 5 }, '"theme" must be a text'],
     [{ theme: 'nope.css' }, '"theme": there is no file "nope.css"'],
+    [{ codeTheme: 'a.json' }, '"codeTheme" must be an object'],
+    [{ codeTheme: { light: 'a.json' } }, '"codeTheme.dark" is missing'],
+    [{ codeTheme: { light: 'a.json', dark: 'b.json' } }, '"codeTheme.light": there is no file "a.json"'],
     [{ theme: 'docs' }, '"theme": there is no file "docs"'],
     [{ site: 'x.y' }, '"site" must be the start of an address, such as "https://docs.example.com"'],
     [{ site: 'http://' }, '"site" must be the start of an address'],

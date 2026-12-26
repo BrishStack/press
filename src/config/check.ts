@@ -110,6 +110,7 @@ const shape = object({
   moved: record(address, target),
   nav: list(object({ text: words, to: target }, ['text', 'to'])),
   theme: text,
+  codeTheme: object({ light: text, dark: text }, ['light', 'dark']),
   picture: object({ from: text, text: words }, ['from', 'text']),
   parts: object(Object.fromEntries(Object.keys(parts).map((name) => [name, part]))),
 });

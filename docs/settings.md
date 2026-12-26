@@ -28,6 +28,7 @@ export default defineConfig({
 | `nav` | [the links at the top](#nav) | none |
 | `picture` | [the picture for other sites](#picture) | none |
 | `theme` | [colours, corners and fonts](#theme) | black and white |
+| `codeTheme` | [the colours of code](#codetheme) | those of GitHub |
 | `parts` | [parts of the page of your own](#parts) | those of the theme |
 
 ## `site`
@@ -204,6 +205,28 @@ export default defineConfig({ theme: './theme.css' });
 ```
 
 The first block is for light and for all that is the same in both. The second is for readers who choose dark, the third for those whose device is dark. Paper always gets the light values. The names are those of `@brishstack/ui`, and a theme made with its `createTheme()` works as it is. It can hold rules of your own too. It cannot import other files, except from `https:`. No file next to it is copied to the site: write a picture or a font in `url()` with a full address, such as `https://…`.
+
+## `codeTheme`
+
+The colours of code, as two themes of VS Code: one for light and one for dark, as seen from the settings file.
+
+```ts
+import { defineConfig } from '@brishstack/press';
+
+export default defineConfig({ codeTheme: { light: './day.json', dark: './night.json' } });
+```
+
+```json day.json
+{
+  "colors": { "editor.foreground": "#090909" },
+  "tokenColors": [
+    { "scope": ["comment"], "settings": { "foreground": "#636d77", "fontStyle": "italic" } },
+    { "scope": ["string"], "settings": { "foreground": "#126e50" } }
+  ]
+}
+```
+
+Only the colours of words are used: the ground is that of your [theme](#theme), and so are words without a colour. Check that the colours can be read there. The files must be plain JSON, without comments, and cannot `include` another.
 
 ## `parts`
 

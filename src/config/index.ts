@@ -6,6 +6,7 @@ import { loadConfigFromFile } from 'vite';
 import { asNamed, decode, isInside, realPath, toAddress, toPath } from '../address.js';
 import { fail, OURS } from '../fail.js';
 import { pictureSize, pictureType, type Size } from '../pages/picture.js';
+import type { CodeThemes, VSCodeTheme } from '../markdown/colours.js';
 import { parts } from '../theme/index.js';
 import { type Texts, textsFor } from '../theme/texts.js';
 import type { Part, Parts } from '../theme/view.js';
@@ -31,6 +32,7 @@ export interface Settings {
   nav: NavLink[];
   /** The file with the values of the theme. */
   theme: string | undefined;
+  codeTheme: CodeThemes | undefined;
   /** What other sites show beside a link. */
   picture: SitePicture | undefined;
   parts: Parts;
@@ -138,6 +140,26 @@ function readPicture({ from, text }: SharedPicture, folder: string): SitePicture
   return size ? { ...size, file, data, type, text } : `: the size of "${from}" cannot be read`;
 }
 
+const isColour = (value: unknown) =>
+  typeof value === 'string' && /^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(value);
+
+/** A theme for code, or what is wrong with it. */
+function readCodeTheme(from: string, folder: string): VSCodeTheme | string {
+  const file = resolve(folder, from);
+  if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return `: there is no file "${from}"`;
+  let theme: VSCodeTheme;
+  try {
+    theme = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {
+    return `: "${from}" is not JSON. Comments and commas at an end must go`;
+  }
+  if (!Array.isArray(theme?.tokenColors)) return `: "${from}" has no list "tokenColors", as a theme of VS Code has`;
+  if ('include' in theme) return `: "${from}" has an "include". Write what is in that file here`;
+  const colours = [theme.colors?.['editor.foreground'], ...theme.tokenColors.map((each) => each?.settings?.foreground)];
+  const wrong = colours.find((each) => each !== undefined && !isColour(each));
+  return wrong === undefined ? theme : `: "${from}" is wrong: "${wrong}" is not a colour such as "#224bb2"`;
+}
+
 /** Reads and checks the settings in a folder. */
 export async function readConfig(folder: string): Promise<Settings> {
   const file = NAMES.find((name) => existsSync(join(folder, name)));
@@ -169,6 +191,13 @@ export async function readConfig(folder: string): Promise<Settings> {
   if (theme && !statSync(theme, { throwIfNoEntry: false })?.isFile())
     fail(`${file}: "theme": there is no file "${config.theme}"`);
 
+  const read = (key: 'light' | 'dark', from: string): VSCodeTheme => {
+    const theme = readCodeTheme(from, folder);
+    return typeof theme === 'string' ? fail(`${file}: "codeTheme.${key}"${theme}`) : theme;
+  };
+  const code = config.codeTheme;
+  const codeTheme = code && { light: read('light', code.light), dark: read('dark', code.dark) };
+
   const picture = config.picture && readPicture(config.picture, folder);
   if (typeof picture === 'string') fail(`${file}: "picture.from"${picture}`);
 
@@ -188,8 +217,13 @@ export async function readConfig(folder: string): Promise<Settings> {
     moved: config.moved ?? {},
     nav: config.nav ?? [],
     theme,
+    codeTheme,
     picture,
     parts: { ...parts, ...own },
-    files: [...loaded.dependencies, ...[theme, picture?.file].filter((each) => each !== undefined)],
+    files: [
+      ...loaded.dependencies,
+      ...[theme, picture?.file].filter((each) => each !== undefined),
+      ...Object.values(code ?? {}).map((each) => resolve(folder, each)),
+    ],
   };
 }

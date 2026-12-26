@@ -28,6 +28,12 @@ export interface NavLink {
   to: string;
 }
 
+export interface CodeTheme {
+  /** A theme of VS Code, such as `./day.json`. */
+  light: string;
+  dark: string;
+}
+
 export interface SharedPicture {
   /** A PNG, JPEG, GIF or WebP file, as seen from the settings file. */
   from: string;
@@ -63,6 +69,8 @@ export interface Config {
   nav?: NavLink[];
   /** A CSS file that changes the values of the theme, such as `./theme.css`. */
   theme?: string;
+  /** The colours of code. Default: those of GitHub. */
+  codeTheme?: CodeTheme;
   /** What other sites show beside a link to a page. It needs `site`. */
   picture?: SharedPicture;
   /** Parts of the page to use in place of those of the theme. */

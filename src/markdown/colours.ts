@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   createHighlighterCore,
   type HighlighterCore,
@@ -7,7 +8,7 @@ import {
 import { createOnigurumaEngine } from 'shiki/engine/oniguruma';
 import { bundledLanguages } from 'shiki/langs';
 
-const THEMES = { light: 'github-light-default', dark: 'github-dark-default' } as const;
+const USUAL = { light: 'github-light-default', dark: 'github-dark-default' };
 // In the order of shiki's bits for them.
 const STYLES = ['font-style:italic', 'font-weight:bold', 'text-decoration:underline', 'text-decoration:line-through'];
 
@@ -19,6 +20,16 @@ const highlighter = () =>
     themes: [import('shiki/themes/github-light-default.mjs'), import('shiki/themes/github-dark-default.mjs')],
     langs: [],
   }));
+
+/** What is used of a theme of VS Code. */
+export interface VSCodeTheme {
+  colors?: Record<string, string>;
+  tokenColors: { scope?: string | string[]; settings: { foreground?: string; fontStyle?: string } }[];
+}
+export interface CodeThemes {
+  light: VSCodeTheme;
+  dark: VSCodeTheme;
+}
 
 export interface Run {
   text: string;
@@ -36,9 +47,18 @@ export interface Colours {
 }
 
 /** Colours by class and not by `style`, so that a page needs no inline styles and is smaller. */
-export async function createColours(): Promise<Colours> {
+export async function createColours(own?: CodeThemes): Promise<Colours> {
   const shiki = await highlighter();
-  const plain = [shiki.getTheme(THEMES.light).fg, shiki.getTheme(THEMES.dark).fg].join('-').toLowerCase();
+  /** Shiki keeps themes by name, and two may have the same: these get one that says what is in them. */
+  async function add(type: 'light' | 'dark', { colors = {}, tokenColors }: VSCodeTheme): Promise<string> {
+    const name = createHash('sha256')
+      .update(JSON.stringify([type, colors, tokenColors]))
+      .digest('hex');
+    await shiki.loadTheme({ name, type, colors, tokenColors });
+    return name;
+  }
+  const themes = own ? { light: await add('light', own.light), dark: await add('dark', own.dark) } : USUAL;
+  const plain = [shiki.getTheme(themes.light).fg, shiki.getTheme(themes.dark).fg].join('-').toLowerCase();
   const ready = new Set<string>();
   const rules = new Map<string, string>();
 
@@ -60,7 +80,7 @@ export async function createColours(): Promise<Colours> {
     },
     lines(code, language) {
       if (!ready.has(language)) return code.split('\n').map((text) => [{ text, name: '' }]);
-      return shiki.codeToTokensWithThemes(code, { lang: language, themes: THEMES }).map((line) => {
+      return shiki.codeToTokensWithThemes(code, { lang: language, themes }).map((line) => {
         const runs: Run[] = [];
         for (const { content, variants } of line) {
           const last = runs.at(-1);
