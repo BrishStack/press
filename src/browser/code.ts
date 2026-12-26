@@ -13,6 +13,46 @@ function textOf(pre: Element): string {
   return copy.textContent!.replace(/\n+$/, '');
 }
 
+const timers = new WeakMap<Element, () => void>();
+/** Says on a button for two seconds that it is done. */
+function tell(button: Element, label: Element, done: string): void {
+  timers.get(button)?.();
+  const [text, name] = [label.textContent, button.getAttribute('aria-label')];
+  const show = (text: string | null, name: string | null) => {
+    label.textContent = text;
+    if (name) button.setAttribute('aria-label', name);
+  };
+  show(done, name && done);
+  const timer = setTimeout(show, 2000, text, name);
+  timers.set(button, () => {
+    clearTimeout(timer);
+    show(text, name);
+  });
+}
+
+/** Copies the guide as Markdown. Where that is not allowed, it opens it. */
+export function page(): void {
+  const button = document.querySelector<HTMLElement>('[data-copy-page]');
+  button?.addEventListener('click', async () => {
+    const { copied } = document.querySelector<HTMLElement>('template[data-copy]')!.dataset;
+    const from = button.dataset.copyPage!;
+    const type = 'text/plain';
+    try {
+      // Safari only takes a text that was promised during the click.
+      const text = fetch(from).then(async (answer) => {
+        if (!answer.ok) throw answer.status;
+        return new Blob([await answer.text()], { type });
+      });
+      await navigator.clipboard.write([new ClipboardItem({ [type]: text })]);
+    } catch {
+      location.assign(from);
+      return;
+    }
+    say(copied!);
+    tell(button, button, copied!);
+  });
+}
+
 /** Puts a copy button above each block of code. The page has one to take, in its own language. */
 export function code(): void {
   const template = document.querySelector<HTMLTemplateElement>('template[data-copy]');
@@ -25,7 +65,6 @@ export function code(): void {
     // Many buttons say the same: which block it is comes after.
     const name = `${copy}: ${[...caption.querySelectorAll(':scope > :not(.checked)')].map((part) => part.textContent).join(' ')}`;
     button.setAttribute('aria-label', name);
-    let timer: ReturnType<typeof setTimeout> | undefined;
     button.addEventListener('click', async () => {
       const { copied, notCopied } = template.dataset;
       let done = true;
@@ -37,14 +76,7 @@ export function code(): void {
         getSelection()?.selectAllChildren(pre);
       }
       say(done ? copied! : notCopied!);
-      if (!done) return;
-      label.textContent = copied!;
-      button.setAttribute('aria-label', copied!);
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        label.textContent = copy;
-        button.setAttribute('aria-label', name);
-      }, 2000);
+      if (done) tell(button, label, copied!);
     });
     caption.append(button);
   }

@@ -1,4 +1,5 @@
 import type { Token } from 'markdown-it';
+import type { CodeInfo } from './code.js';
 
 /** The text from one heading to the next, as the search reads it. */
 export interface Section {
@@ -9,6 +10,9 @@ export interface Section {
   /** The names in its code, which its text does not have. */
   names: string;
 }
+
+/** Whether the page shows what this block makes, and not its code. */
+export const hidesCode = ({ meta }: Token) => (meta?.code as CodeInfo | undefined)?.live?.only === true;
 
 /** Text for people: without signs, pictures and footnotes. */
 export const plain = (tokens: Token[]) =>
@@ -40,7 +44,8 @@ export function sectionsOf(tokens: Token[]): Section[] {
       else if (id) all.push({ id, heading, text: [], code: [] });
       isFirst = false;
     } else if (type === 'footnotes_open') all.push({ id: 'fn:1', heading: '', text: [], code: [] });
-    else if (type === 'fence' || type === 'code_block') last.code.push(content);
+    // Code that the page does not show is not found either.
+    else if ((type === 'fence' && !hidesCode(token)) || type === 'code_block') last.code.push(content);
     else if (type === 'inline' && tokens[at - 1]?.type !== 'heading_open') last.text.push(plain(children!));
   }
   return all.map(({ id, heading, text, code }) => {

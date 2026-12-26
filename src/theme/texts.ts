@@ -13,6 +13,8 @@ export const english = {
   /** The name of the two links to the pages around this one. */
   around: 'Before and next',
   edit: 'Edit this page',
+  /** Copies the guide as Markdown. */
+  copyPage: 'Copy page',
   language: 'Language',
   /** What the button for light and dark says, one for each choice. */
   light: 'Theme: light',
@@ -79,6 +81,7 @@ const bangla: Texts = {
   next: 'পরের পাতা',
   around: 'আগের ও পরের পাতা',
   edit: 'এই পাতা সম্পাদনা করুন',
+  copyPage: 'পাতাটি কপি করুন',
   language: 'ভাষা',
   light: 'থিম: হালকা',
   dark: 'থিম: গাঢ়',

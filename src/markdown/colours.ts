@@ -80,7 +80,8 @@ export async function createColours(own?: CodeThemes): Promise<Colours> {
     },
     lines(code, language) {
       if (!ready.has(language)) return code.split('\n').map((text) => [{ text, name: '' }]);
-      return shiki.codeToTokensWithThemes(code, { lang: language, themes }).map((line) => {
+      // Without a limit of time, or a busy computer would leave out colours.
+      return shiki.codeToTokensWithThemes(code, { lang: language, themes, tokenizeTimeLimit: 0 }).map((line) => {
         const runs: Run[] = [];
         for (const { content, variants } of line) {
           const last = runs.at(-1);

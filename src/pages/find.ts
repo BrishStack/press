@@ -108,7 +108,7 @@ function sideOrder({ side }: Settings) {
 }
 
 /**
- * All guides as pages: by language, then by source, then as the settings say, then by name. A language with guides also
+ * All guides as pages: by language, then by the address of its source, then as the settings say, then by name. A language with guides also
  * has a page for each guide of the first language that it does not translate. `out` is not read, and neither is a guide
  * that the settings leave out.
  */
@@ -123,6 +123,8 @@ export function findPages(
   const leftOut: LeftOut[] = [];
 
   const found = sources.flatMap((source, sourceAt) => {
+    // Those at one address share a list.
+    const listAt = sources.findIndex(({ at }) => toAddress(at) === toAddress(source.at));
     const unused = new Set(source.without);
     const inSource = [...guides(source.from, out)].flatMap((file) => {
       const { language, rest, address } = place(settings, source, file);
@@ -159,7 +161,7 @@ export function findPages(
         group: side.get(own)?.group,
         folder: parts.length > 1 || isIndex(file) ? parts[0] : undefined,
       };
-      return { page, order: [languages.findIndex(({ code }) => code === language), sourceAt, rank] as const, parts };
+      return { page, order: [languages.findIndex(({ code }) => code === language), listAt, rank] as const, parts };
     });
     for (const name of unused)
       problems.push({

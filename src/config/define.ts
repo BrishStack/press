@@ -65,10 +65,14 @@ export interface Config {
   languages?: Record<string, Language>;
   /** Old addresses, and where they lead now. */
   moved?: Record<string, string>;
+  /** A line above the header of every page, such as `Version 2 is out`. */
+  notice?: Words;
   /** The links at the top of every page. */
   nav?: NavLink[];
   /** A CSS file that changes the values of the theme, such as `./theme.css`. */
   theme?: string;
+  /** The sign of the site in the tab of a browser: an SVG or PNG file, such as `./icon.svg`. */
+  icon?: string;
   /** The colours of code. Default: those of GitHub. */
   codeTheme?: CodeTheme;
   /** What other sites show beside a link to a page. It needs `site`. */

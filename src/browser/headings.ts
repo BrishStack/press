@@ -10,7 +10,9 @@ export function headings(): void {
     const root = document.documentElement;
     // The last ones may be too near the end to ever reach the top.
     const atEnd = scrollY > 0 && scrollY + innerHeight >= root.scrollHeight - 2;
-    const line = atEnd ? innerHeight : 120;
+    // Below a header that stays, a heading comes to stand lower.
+    const below = Number.parseFloat(getComputedStyle(root).scrollPaddingTop) + 8;
+    const line = atEnd ? innerHeight : Math.max(120, below || 0);
     const at = places.filter((place) => place!.getBoundingClientRect().top <= line).length - 1;
     const next = links[Math.max(at, 0)];
     if (next === current) return;

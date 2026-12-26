@@ -29,21 +29,25 @@ export interface Settings {
   /** The first one has no folder. */
   languages: SiteLanguage[];
   moved: Record<string, string>;
+  notice: Words | undefined;
   nav: NavLink[];
+  icon: SiteIcon | undefined;
   /** The file with the values of the theme. */
   theme: string | undefined;
   codeTheme: CodeThemes | undefined;
   /** What other sites show beside a link. */
   picture: SitePicture | undefined;
   parts: Parts;
-  /** The settings file, what it imports, the theme file and the picture. */
+  /** The settings file, what it imports, the theme file, the icon and the picture. */
   files: string[];
 }
-export interface SitePicture extends Size {
+export interface SiteIcon {
   file: string;
   data: Uint8Array;
   /** The end of its name. */
   type: string;
+}
+export interface SitePicture extends SiteIcon, Size {
   text: Words;
 }
 export interface SiteLanguage {
@@ -125,19 +129,31 @@ function named(part: Part, where: string, folder: string): Part {
   };
 }
 
-/** The picture for other sites, or what is wrong with it. */
-function readPicture({ from, text }: SharedPicture, folder: string): SitePicture | string {
+/** A picture that the settings name, or what is wrong with it. */
+function readFile(from: string, folder: string, type: string | undefined, isRight: boolean, what: string) {
   const file = resolve(folder, from);
-  const type = pictureType(file);
-  if (!type || ['svg', 'avif'].includes(type))
-    return ' must be a PNG, JPEG, GIF or WebP file, which other sites can show';
+  if (!type || !isRight) return ` must be ${what}`;
   if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return `: there is no file "${from}"`;
   const named = toPath(relative(folder, asNamed(folder, file)));
   if (named !== toPath(relative(folder, file)))
     return `: "${from}" is named "${named}". Capitals matter on most servers`;
-  const data = readFileSync(file);
-  const size = pictureSize(data, type);
-  return size ? { ...size, file, data, type, text } : `: the size of "${from}" cannot be read`;
+  return { file, data: readFileSync(file) as Uint8Array, type };
+}
+
+/** The picture for other sites, or what is wrong with it. */
+function readPicture({ from, text }: SharedPicture, folder: string): SitePicture | string {
+  const type = pictureType(from);
+  const isRight = type !== 'svg' && type !== 'avif';
+  const read = readFile(from, folder, type, isRight, 'a PNG, JPEG, GIF or WebP file, which other sites can show');
+  if (typeof read === 'string') return read;
+  const size = pictureSize(read.data, read.type);
+  return size ? { ...size, ...read, text } : `: the size of "${from}" cannot be read`;
+}
+
+/** The icon of the site, or what is wrong with it. */
+function readIcon(from: string, folder: string): SiteIcon | string {
+  const type = pictureType(from);
+  return readFile(from, folder, type, type === 'svg' || type === 'png', 'an SVG or PNG file');
 }
 
 const isColour = (value: unknown) =>
@@ -201,6 +217,9 @@ export async function readConfig(folder: string): Promise<Settings> {
   const picture = config.picture && readPicture(config.picture, folder);
   if (typeof picture === 'string') fail(`${file}: "picture.from"${picture}`);
 
+  const icon = config.icon === undefined ? undefined : readIcon(config.icon, folder);
+  if (typeof icon === 'string') fail(`${file}: "icon"${icon}`);
+
   const own = Object.fromEntries(
     Object.entries(config.parts ?? {}).map(([name, part]) => [name, named(part, `${file}: "parts.${name}"`, folder)]),
   );
@@ -215,14 +234,16 @@ export async function readConfig(folder: string): Promise<Settings> {
     side: config.side ?? {},
     languages,
     moved: config.moved ?? {},
+    notice: config.notice,
     nav: config.nav ?? [],
+    icon,
     theme,
     codeTheme,
     picture,
     parts: { ...parts, ...own },
     files: [
       ...loaded.dependencies,
-      ...[theme, picture?.file].filter((each) => each !== undefined),
+      ...[theme, icon?.file, picture?.file].filter((each) => each !== undefined),
       ...Object.values(code ?? {}).map((each) => resolve(folder, each)),
     ],
   };

@@ -62,7 +62,7 @@ const Search = ({ texts }: View): Renderable => (
 
 /** The whole page. The browser script finds what it needs by the classes and `data-` names here. */
 export const Layout = (view: View): Renderable => {
-  const { Header, Side, OnThisPage, Pager, Home, Missing } = view.parts;
+  const { Header, Side, OnThisPage, Pager, Home, Missing, Footer } = view.parts;
   const guide = view.kind === 'guide';
   const isOther = view.textLanguage !== view.language;
   return (
@@ -102,6 +102,7 @@ export const Layout = (view: View): Renderable => {
           <OnThisPage {...view} />
         </Show>
       </div>
+      <Footer {...view} />
       <p class="sr-only" role="status" data-said />
       <Search {...view} />
       <template data-copy data-copied={view.texts.copied} data-not-copied={view.texts.notCopied}>

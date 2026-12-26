@@ -167,10 +167,53 @@ function groupTabs(tokens: Token[], texts: Texts): Token[] {
   return result;
 }
 
-/** Whether a text is one link and nothing else. */
-const isLink = ({ children }: Token) =>
-  children?.[0]?.type === 'link_open' &&
-  children.findIndex(({ type }) => type === 'link_close') === children.length - 1;
+/** Whether a text is links with words, and nothing else. Badges are pictures with a link. */
+function isLinks({ children }: Token): boolean {
+  let depth = 0;
+  return (
+    children?.[0]?.type === 'link_open' &&
+    children.some(({ type, content }) => type !== 'image' && content.trim()) &&
+    children.every(({ type, content }) => {
+      depth += type === 'link_open' ? 1 : type === 'link_close' ? -1 : 0;
+      return depth > 0 || type === 'link_close' || type === 'softbreak' || (type === 'text' && !content.trim());
+    })
+  );
+}
+
+/** What stands beside the words of a section. */
+const SHOWN = /^(?:fence|code_block|table_open|(?:bullet|ordered)_list_open)$/;
+const isPicture = (token: Token | undefined) =>
+  !!token?.children?.length && token.children.every(({ type }) => type === 'image' || type === 'softbreak');
+
+/**
+ * Makes a section of each second heading of a first page. Its words come first. From the first code, example, table,
+ * list or picture on, all stands in a box of its own, which has its place beside the words.
+ */
+function groupSections(tokens: Token[]): Token[] {
+  const result: Token[] = [];
+  const add = (markup: string) => result.push(html('html_block', markup));
+  let state: '' | 'words' | 'shown' = '';
+  for (const [at, token] of tokens.entries()) {
+    const isStart = token.type === 'heading_open' && token.tag === 'h2' && token.level === 0;
+    if (state && (isStart || token.type === 'footnotes_open')) {
+      add('</div>\n</section>\n');
+      state = '';
+    }
+    if (isStart) {
+      add('<section>\n<div class="words">\n');
+      state = 'words';
+    } else if (state === 'words' && token.level === 0) {
+      const isTabs = token.type === 'html_block' && token.content.startsWith('<div class="code-tabs">');
+      if (isTabs || SHOWN.test(token.type) || (token.type === 'paragraph_open' && isPicture(tokens[at + 1]))) {
+        add('</div>\n<div class="shown">\n');
+        state = 'shown';
+      }
+    }
+    result.push(token);
+  }
+  if (state) add('</div>\n</section>\n');
+  return result;
+}
 
 /** A guide as HTML, and as Markdown with only what that shows. */
 export async function render(source: string, options: RenderOptions): Promise<{ html: string; markdown: string }> {
@@ -183,7 +226,7 @@ export async function render(source: string, options: RenderOptions): Promise<{ 
   const shown = new Map(live.map(({ line, info }, at) => [info, { ...example(line), number: at + 1 }]));
 
   for (const [at, token] of tokens.entries()) {
-    if (front.home && token.type === 'paragraph_open' && token.level === 0 && isLink(tokens[at + 1]!))
+    if (front.home && token.type === 'paragraph_open' && token.level === 0 && isLinks(tokens[at + 1]!))
       token.attrSet('class', 'action');
     if (token.type === 'fence') {
       await colours.load((token.meta!.code as CodeInfo).language);
@@ -199,5 +242,6 @@ export async function render(source: string, options: RenderOptions): Promise<{ 
   const renderer = Object.assign(Object.create(md.renderer) as typeof md.renderer, {
     rules: { ...md.renderer.rules, fence: draw, code_block: draw },
   });
-  return { markdown, html: renderer.render(groupTabs(tokens, texts), md.options, { texts }) };
+  const all = groupTabs(tokens, texts);
+  return { markdown, html: renderer.render(front.home ? groupSections(all) : all, md.options, { texts }) };
 }

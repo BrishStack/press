@@ -40,7 +40,8 @@ export interface CodeInfo {
   /** Whether it is the one that shows at the start. */
   first?: boolean;
   marks: Map<number, Mark>;
-  live?: { frame: boolean; height: number | undefined };
+  /** `only`: its code is not shown. */
+  live?: { frame: boolean; only: boolean; height: number | undefined };
 }
 
 /**
@@ -86,9 +87,10 @@ export function readInfo(info: string, code: string, problem: (message: string) 
       );
   }
   if (live !== undefined) {
-    if (live !== 'live' && live !== 'frame') problem('"live" can only be "live" or "live=frame"');
+    if (!['live', 'frame', 'only'].includes(live)) problem('"live" can only be "live", "live=frame" or "live=only"');
     if (!isScript(result.language)) problem('"live" works with tsx, ts, jsx and js');
-    result.live = { frame: live === 'frame', height };
+    result.live = { frame: live === 'frame', only: live === 'only', height };
+    if (result.live.only && result.tab !== undefined) problem('"live=only" shows no code, so it cannot be a tab');
   }
   return result;
 }
@@ -105,7 +107,10 @@ export function drawCode(
   example?: Shown & { number: number },
 ): string {
   const { escapeHtml } = md.utils;
-  const { language, from, file = from, tab, id, first, marks, live } = info;
+  const place = (name: string, { src, number }: Shown & { number: number }) =>
+    `<div class="${name}" role="group" aria-label="${escapeHtml(`${texts.example} ${number}`)}" data-live="${escapeHtml(src)}" data-failed="${escapeHtml(texts.failed)}"${info.live?.frame ? ' data-frame' : ''}${info.live?.height === undefined ? '' : ` data-height="${info.live.height}"`}></div>\n`;
+  if (info.live?.only) return example ? place('run alone', example) : '';
+  const { language, from, file = from, tab, id, first, marks } = info;
   const lines = colours.lines(code.replace(/\n$/, ''), language).map((runs, at) => {
     const line = runs
       .map(({ text, name }) => (name ? `<span class="${name}">${escapeHtml(text)}</span>` : escapeHtml(text)))
@@ -126,9 +131,7 @@ export function drawCode(
     ? `<span class="checked">${renderIcon(checkIcon, { size: '1rem' })}${escapeHtml(texts.checked.replace(':packages', () => example.checked))}</span>`
     : '';
   const data = id === undefined ? '' : ` id="${id}"${first ? ' data-shown' : ''}`;
-  const run = example
-    ? `<div class="run" role="group" aria-label="${escapeHtml(`${texts.example} ${example.number}`)}" data-live="${escapeHtml(example.src)}" data-failed="${escapeHtml(texts.failed)}"${live?.frame ? ' data-frame' : ''}${live?.height === undefined ? '' : ` data-height="${live.height}"`}></div>\n`
-    : '';
+  const run = example ? place('run', example) : '';
   // The script makes panels of those in tabs, which a figure cannot be. Nor can the caption stand in its middle.
   const [box, line] = id === undefined && !example ? ['figure', 'figcaption'] : ['div', 'div'];
   return `<${box} class="code"${data}>\n${run}<${line} class="caption">${own}${rest}${checked}</${line}>\n${pre}</${box}>\n`;

@@ -26,6 +26,8 @@ export default defineConfig({
 | `languages` | [the languages](#languages) | English |
 | `moved` | [old addresses](#moved) | none |
 | `nav` | [the links at the top](#nav) | none |
+| `notice` | [a line above every page](#notice) | none |
+| `icon` | [the sign in the tab of the browser](#icon) | none |
 | `picture` | [the picture for other sites](#picture) | none |
 | `theme` | [colours, corners and fonts](#theme) | black and white |
 | `codeTheme` | [the colours of code](#codetheme) | those of GitHub |
@@ -56,7 +58,7 @@ It works the other way too: a link to a guide of the site by its address on GitH
 
 Two guides cannot have the same address. The build stops and names both.
 
-The list at the side shows the guides of one source. Lead from one source to another with [`nav`](#nav).
+The list at the side shows the guides of one address. So two folders with the same `at` share one list, and folders with different ones have a list each. Lead from one list to another with [`nav`](#nav).
 
 ### Leave guides out
 
@@ -168,6 +170,26 @@ The links at the top of every page. An address of this site must be there. A pag
 
 A link is marked on the page it leads to, and on all pages in the same part of the site: those below its address, in the same folder of a source, or in the same source. So `/cups/small` stands for all of `/cups`. When several links fit, the nearest one is marked, then the first. A link to a page right below `/` stands for that page and those below it.
 
+## `notice`
+
+```ts
+import { defineConfig } from '@brishstack/press';
+
+export default defineConfig({ notice: 'Version 2 is out.' });
+```
+
+A line of plain text above the header of every page. It can be given [for each language](#languages). For a link in it, write a [`Header`](#parts) of your own. Such a `Header` must draw the line itself: it is `view.notice`.
+
+## `icon`
+
+```ts
+import { defineConfig } from '@brishstack/press';
+
+export default defineConfig({ icon: './icon.svg' });
+```
+
+The sign of the site in the tab of the browser: an SVG or PNG file, as seen from the settings file. An SVG can have its own colours for dark, with `@media (prefers-color-scheme: dark)` in a `<style>` in it.
+
 ## `picture`
 
 ```ts
@@ -204,7 +226,34 @@ export default defineConfig({ theme: './theme.css' });
 }
 ```
 
-The first block is for light and for all that is the same in both. The second is for readers who choose dark, the third for those whose device is dark. Paper always gets the light values. The names are those of `@brishstack/ui`, and a theme made with its `createTheme()` works as it is. It can hold rules of your own too. It cannot import other files, except from `https:`. No file next to it is copied to the site: write a picture or a font in `url()` with a full address, such as `https://…`.
+The first block is for light and for all that is the same in both. The second is for readers who choose dark, the third for those whose device is dark. Paper always gets the light values. The names are those of `@brishstack/ui`, and a theme made with its `createTheme()` works as it is. It can hold rules of your own too.
+
+### Fonts and other files
+
+```css theme.css
+@import "./colours.css";
+
+@font-face {
+  font-family: "Tea Sans";
+  src: url("./fonts/tea-sans.woff2") format("woff2");
+  font-display: swap;
+}
+@theme {
+  --font-sans: "Tea Sans", sans-serif;
+}
+```
+
+A font or picture in `url()` is copied to the site, as seen from the CSS file that names it. An imported CSS file is put in the place of its `@import`. A file that is missing stops the build. A name with a space or a bracket stands in quotes. Only files in `url()` are copied, so write it in `image-set()` too. An `@import` cannot have a condition, such as `print`: write an `@media` in the imported file. Addresses with `https:` are left as they are.
+
+### A header that stays
+
+Does your own header stay at the top while the reader scrolls? Say how high it is. The lists at both sides then stay below it, and so does a heading that a link leads to:
+
+```css theme.css
+:root {
+  --press-top: 60px;
+}
+```
 
 ## `codeTheme`
 
@@ -230,27 +279,41 @@ Only the colours of words are used: the ground is that of your [theme](#theme), 
 
 ## `parts`
 
-The page is made of `Layout`, `Header`, `Side`, `OnThisPage`, `Pager`, `Home` and `Missing`. Put your own function in place of any of them. A part is written with `html` of `@brishstack/web`, so install that too:
+The page is made of these parts:
+
+| Part | Is |
+| --- | --- |
+| `Layout` | the whole page, with the others in it |
+| `Header` | the line at the top, with the next three in it |
+| `SearchButton` | opens the [search](writing.md#search). Its box is in `Layout` |
+| `Languages` | the list of [languages](#languages) |
+| `ThemeButton` | light, dark, or as the device |
+| `Side` | the list of guides |
+| `OnThisPage` | the list of headings |
+| `Pager` | the guide before and the one after |
+| `Home` | a [first page](writing.md#the-first-page) |
+| `Missing` | the page for an address that is not there |
+| `Footer` | what stands below all else. It is empty until you write one |
+
+Put your own function in place of any of them. A part is written with `html` of `@brishstack/web`, so install that too:
 
 ```sh
 npm install --save-dev @brishstack/web
 ```
 
-This one adds a line above the header:
+This one adds a footer:
 
 ```ts press.config.ts
 import { defineConfig } from '@brishstack/press';
-import { Header } from '@brishstack/press/theme';
 import { html } from '@brishstack/web/html';
 
 export default defineConfig({
   parts: {
-    Header: (view) => html`
-      <p class="bg-soft p-2 text-center">Tea 2 is here.</p>
-      ${Header(view)}
+    Footer: () => html`
+      <footer class="border-t border-line p-6 text-center text-quiet">Made with care, and a lot of tea.</footer>
     `,
   },
 });
 ```
 
-A part gets everything about the page, such as `view.title`, `view.language` and `view.texts`. It runs for each page while the site is built, never in the browser, so a click handler in it does nothing. Give `null` to draw nothing. The box for [searching](writing.md#search) is in `Layout`, and its button in `Header`. Classes of `@brishstack/css` work in it. `bspress dev` does not watch a file that a part reads by itself.
+A part gets everything about the page, such as `view.title`, `view.language` and `view.texts`. It runs for each page while the site is built, never in the browser, so a click handler in it does nothing. Give `null` to draw nothing. The parts of the theme come from `@brishstack/press/theme`, so yours can draw one of them and add to it: `${Header(view)}`. In a `Header` of your own, `view.parts` has the buttons. Classes of `@brishstack/css` work in it. `bspress dev` does not watch a file that a part reads by itself.

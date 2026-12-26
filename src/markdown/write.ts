@@ -1,4 +1,5 @@
 import type { Token } from 'markdown-it';
+import { hidesCode } from './sections.js';
 
 /** Signs that would mean something in Markdown get a `\` before them. Those that cannot stay as they are. */
 export function escapeText(text: string): string {
@@ -165,6 +166,8 @@ export function write(tokens: Token[]): string {
         part = box?.box ? `[${/ checked/.test(String(box.box)) ? 'x' : ' '}] ${line}` : line;
         at += 2;
       } else if (type === 'fence') {
+        // An example whose code the page does not show.
+        if (hidesCode(token)) continue;
         const signs = markup.startsWith('`') ? around(content, markup.length) : markup;
         part = `${signs}${infoOf(token.info)}\n${content.replace(/(?<!\n)$/, content && '\n')}${signs}`;
       } else if (type === 'code_block') {

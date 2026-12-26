@@ -470,13 +470,16 @@ describe('the look', () => {
   });
 
   it.each([
-    ['@import "./more.css";', 'cannot import "./more.css"'],
+    ['@import "./more.css";', 'names "./more.css", but there is no such file'],
     ["@import url('more.css') screen;", 'cannot import "more.css"'],
-    ['@import"./more.css";', 'cannot import "./more.css"'],
-    ['@import/* x */"./more.css";', 'cannot import "./more.css"'],
-    ['@import /* " */ url( ./more.css );', 'cannot import "./more.css"'],
-    ['a { background: url(./a.png) }', 'has the address "./a.png"'],
-    ['@font-face { font-family: X; src: local("X"), url("../a b.woff2") }', 'has the address "../a b.woff2"'],
+    ['@import"./more.css";', 'names "./more.css", but there is no such file'],
+    ['@import/* x */"./more.css";', 'names "./more.css", but there is no such file'],
+    ['@import /* " */ url( ./more.css );', 'names "./more.css", but there is no such file'],
+    ['a { background: url(./a.png) }', 'names "./a.png", but there is no such file'],
+    [
+      '@font-face { font-family: X; src: local("X"), url("../a b.woff2") }',
+      'names "../a b.woff2", but there is no such file',
+    ],
     ['@utility Bad { color: red }', 'Invalid @utility "Bad"'],
   ])('refuses %s in the theme', async (css, message) => {
     const files = { 'docs/a.md': '', 'look/theme.css': css };

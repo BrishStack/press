@@ -205,7 +205,7 @@ defineConfig({ titel: 'Shop' });`,
   report('only the named packages are in reach', reached === 'press,web', reached);
   const strictly = spawnSync('npx', ['bspress', 'build'], { cwd: strict, encoding: 'utf8', timeout: 60_000 });
   const part = strictly.status === 0 ? readFileSync(join(strict, 'dist/index.html'), 'utf8') : '';
-  report('the part in the guide works there', /Tea 2 is here[\s\S]*<header/.test(part), strictly.stderr + part);
+  report('the part in the guide works there', /<header[\s\S]*a lot of tea/.test(part), strictly.stderr + part);
 
   // Every type is checked, also those of the package: it may need none of `markdown-it`, `shiki` or `vite`.
   for (const name of ['markdown-it', 'shiki', 'vite'])

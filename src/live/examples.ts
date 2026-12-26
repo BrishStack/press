@@ -93,9 +93,9 @@ export function findExamples(settings: Settings, pages: Page[]): { examples: Exa
         text = readFileSync(own, 'utf8')
           .replace(/^\uFEFF/, '')
           .replace(/\r\n?/g, '\n');
-        // Whole lines, and at least one.
+        // Whole lines, and at least one. A block that shows no code may leave them to the file.
         const part = lines.filter((each) => each !== undefined).join('\n');
-        if (!part.trim() || !`\n${text}\n`.includes(`\n${part}`)) {
+        if (!(info.live?.only && !part.trim()) && (!part.trim() || !`\n${text}\n`.includes(`\n${part}`))) {
           problem(`this is not as it stands in ${relative(settings.folder, own)}`);
           continue;
         }

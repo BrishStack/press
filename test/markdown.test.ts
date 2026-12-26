@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createColours } from '../src/markdown/colours.js';
 import { read, render } from '../src/markdown/index.js';
 import { textsFor } from '../src/theme/texts.js';
@@ -384,7 +384,7 @@ five</code></pre>
     ['makr=1', '3 there is no "makr" for code'],
     ['{1,3}', '3 there is no "{1,3}" for code'],
     ['a.ts b.ts', '3 there is no "b.ts" for code'],
-    ['live=yes', '3 "live" can only be "live" or "live=frame"'],
+    ['live=yes', '3 "live" can only be "live", "live=frame" or "live=only"'],
     ['live height=tall', '3 "height" must be a number'],
     ['check=yes', '3 "check" can only be "check=no"'],
     ['from=', '3 "from" must name a file'],
@@ -487,6 +487,18 @@ describe('a theme for code of your own', () => {
     colors: { 'editor.foreground': ink },
     tokenColors: [{ scope: ['comment'], settings: { foreground: comment, fontStyle: 'italic' } }],
   });
+  it('gives the same colours on a slow computer', async () => {
+    const colours = await createColours();
+    await colours.load('css');
+    const code = '@theme { --radius-control: 6px; --color-primary: #7c2d92; }';
+    const lines = colours.lines(code, 'css');
+    let now = Date.now();
+    // An hour goes by between two looks at the clock.
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => (now += 3_600_000));
+    expect(colours.lines(code, 'css')).toEqual(lines);
+    clock.mockRestore();
+  });
+
   it('gives its colours, for light and for dark', async () => {
     const colours = await createColours({ light: themeOf('#112233', '#000000'), dark: themeOf('#445566', '#ffffff') });
     await colours.load('js');

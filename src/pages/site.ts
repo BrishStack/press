@@ -17,17 +17,16 @@ export function firstPages({ languages }: Settings, pages: Page[]): Map<string, 
 
 /** Works out what stands around the text of each page: lists, links and names. */
 export function createSite(settings: Settings, pages: Page[]) {
-  const { base, title: site, languages, parts, sources, nav } = settings;
+  const { base, title: site, languages, parts, nav, notice } = settings;
   const inSite = (path: string) => base + path.slice(1);
   const byPath = new Map(pages.map((page) => [page.path, page]));
   const firsts = firstPages(settings, pages);
   const main = languages[0]!;
   const homeOf = new Map([...firsts].map(([path, { code }]) => [code, path]));
 
-  /** The guides of one source in one language: what the side list shows. */
+  /** The guides at one address in one language, also of several sources: what the side list shows. */
   const sections = new Map<string, Page[]>();
-  const sectionOf = ({ language, source }: Pick<Page, 'language' | 'source'>) =>
-    `${language} ${sources.indexOf(source)}`;
+  const sectionOf = ({ language, source }: Pick<Page, 'language' | 'source'>) => `${language} ${toAddress(source.at)}`;
   for (const page of pages) {
     const key = sectionOf(page);
     sections.set(key, [...(sections.get(key) ?? []), page]);
@@ -106,6 +105,7 @@ export function createSite(settings: Settings, pages: Page[]) {
       language: code,
       textLanguage: code,
       texts,
+      notice: notice === undefined ? undefined : say(notice, code),
       nav: navLinks(code, path),
       languages:
         firsts.size < 2
@@ -125,6 +125,7 @@ export function createSite(settings: Settings, pages: Page[]) {
       before: undefined,
       next: undefined,
       edit: undefined,
+      markdown: undefined,
       parts,
     };
   }
@@ -154,6 +155,7 @@ export function createSite(settings: Settings, pages: Page[]) {
       before: at > 0 ? toLink(order[at - 1]!) : undefined,
       next: at + 1 < order.length ? toLink(order[at + 1]!) : undefined,
       edit: source.edit?.replaceAll(':path', () => path),
+      markdown: `${inSite((page.original ?? page).path)}index.md`,
     };
   }
 

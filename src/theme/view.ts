@@ -48,6 +48,8 @@ export interface View {
   /** The language of the title and the guide: another one than `language` while it is not translated into that. */
   textLanguage: string;
   texts: Texts;
+  /** The line above the header, from the settings. */
+  notice: string | undefined;
   /** The links at the top. */
   nav: PageLink[];
   /** This page in every language of the site. Empty when there is only one. */
@@ -58,6 +60,8 @@ export interface View {
   next: PageLink | undefined;
   /** Where the guide can be edited. */
   edit: string | undefined;
+  /** The address of the guide as Markdown. */
+  markdown: string | undefined;
   parts: Parts;
 }
 
@@ -68,9 +72,17 @@ export interface Parts {
   /** The whole page, with the others in it. */
   Layout: Part;
   Header: Part;
+  /** Opens the search. */
+  SearchButton: Part;
+  /** This page in the other languages. */
+  Languages: Part;
+  /** Light, dark, or as the device. */
+  ThemeButton: Part;
   Side: Part;
   OnThisPage: Part;
   Pager: Part;
   Home: Part;
   Missing: Part;
+  /** Stands below all else. That of the theme draws nothing. */
+  Footer: Part;
 }

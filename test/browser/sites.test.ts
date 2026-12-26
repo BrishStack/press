@@ -1,0 +1,191 @@
+// A site with a look of its own in a real browser, as a server with a strict Content Security Policy would send it.
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import axe from 'axe-core';
+import { type Browser, type BrowserContextOptions, chromium, firefox, type Page, webkit } from 'playwright';
+import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
+import { build } from '../../src/build/index.js';
+import { folder, settings } from '../folder.js';
+import { isError, serve } from '../serve.js';
+
+const name = inject('browser');
+const TABS = (...names: string[]) => names.map((each) => `\`\`\`sh tab=${each}\nuse ${each}\n\`\`\`\n`).join('\n');
+const HOME = `---
+home: true
+---
+
+# Good tea
+
+Small guides.
+
+[Start](water.md) [Look](cups.md)
+
+## Pour it
+
+Words beside it.
+
+[More](water.md)
+
+\`\`\`tsx live=only height=120
+export default () => <button type="button">Pour</button>;
+\`\`\`
+
+## Find it
+
+- [Water](water.md) \`hot\`
+- [Cups](cups.md) \`small\`
+`;
+// The folder of the guides is gone after the first test.
+const temp = mkdtempSync(join(tmpdir(), 'brishstack-press-'));
+let browser: Browser;
+let site: Awaited<ReturnType<typeof serve>>;
+let errors: string[] = [];
+beforeAll(async () => {
+  // Any font will do: this one comes with the tool that measures the tests.
+  const font = readFileSync(
+    new URL(
+      '../../node_modules/@vitest/istanbul-lib-report/dist/reports/html/assets/readex-pro.woff2',
+      import.meta.url,
+    ),
+  );
+  const root = folder({
+    'press.config.js': settings({ title: 'Tea', theme: 'theme.css', icon: 'icon.svg', notice: 'Not released yet.' }),
+    'theme.css': '@import "./look/font.css";\n@theme { --font-sans: "Letters", sans-serif; }',
+    'look/font.css': '@font-face { font-family: "Letters"; src: url(./letters.woff2) }',
+    'look/letters.woff2': font,
+    'icon.svg': '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><path d="M0 0h1v1z"/></svg>',
+    'docs/index.md': HOME,
+    'docs/water.md': `# Water\n\nHot.\n\n${TABS('npm', 'pnpm')}\n${'Text.\n\n'.repeat(40)}${TABS('pnpm', 'yarn', 'npm')}\nOr:\n\n${TABS('a', 'b')}`,
+    'docs/long.md': `# Long\n\n${['One', 'Two', 'Three'].map((each) => `## ${each}\n\n${'Text.\n\n'.repeat(40)}`).join('')}`,
+    'docs/cups.md': `# Cups\n\n${TABS('npm', 'yarn', 'pnpm')}\nOr:\n\n${TABS('a', 'b')}`,
+  });
+  const { policy } = await build(root, temp);
+  site = await serve(temp, '/', { policy });
+  browser = await { chromium, firefox, webkit }[name].launch();
+});
+afterAll(async () => {
+  await browser?.close();
+  site?.close();
+  rmSync(temp, { recursive: true, force: true });
+});
+afterEach(async () => {
+  for (const context of browser.contexts()) await context.close();
+  const told = errors;
+  errors = [];
+  expect(told).toEqual([]);
+});
+async function open(path: string, options: BrowserContextOptions = {}, prepare?: string) {
+  const context = await browser.newContext({
+    viewport: { width: 1408, height: 900 },
+    colorScheme: 'light',
+    ...options,
+  });
+  const page = await context.newPage();
+  page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('console', (message) => isError(message) && errors.push(message.text()));
+  if (prepare) await page.addInitScript(prepare);
+  await page.goto(new URL(path, site.url).href);
+  return page;
+}
+
+describe('a first page', () => {
+  const places = (page: Page) =>
+    page.locator('.home > section').evaluateAll((all) =>
+      all.map((section) => {
+        const [words, shown] = [...section.children].map((each) => each.getBoundingClientRect());
+        return shown!.left >= words!.right ? 'beside' : shown!.top >= words!.bottom ? 'below' : 'over';
+      }),
+    );
+
+  it('has the words beside what they are about, and above it on a phone', async () => {
+    expect(await places(await open(''))).toEqual(['beside', 'beside']);
+    const phone = await open('', { viewport: { width: 320, height: 640 } });
+    expect(await places(phone)).toEqual(['below', 'below']);
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  });
+
+  it('runs an example whose code it does not show', async () => {
+    const page = await open('');
+    await page.getByRole('button', { name: 'Pour' }).waitFor();
+    expect(await page.locator('.guide pre').count()).toBe(0);
+    const { height } = (await page.locator('.run').boundingBox())!;
+    expect(Math.round(height)).toBe(120);
+  });
+
+  it.each(['light', 'dark'] as const)('has no problem for axe: %s', async (colorScheme) => {
+    const page = await open('', { colorScheme });
+    await page.getByRole('button', { name: 'Pour' }).waitFor();
+    await page.evaluate(axe.source);
+    const found = await page.evaluate(async () =>
+      (await (globalThis as unknown as { axe: typeof axe }).axe.run(document)).violations.map(({ id }) => id),
+    );
+    expect(found).toEqual([]);
+  });
+});
+
+it('a font beside the theme is used, on both kinds of pages', async () => {
+  for (const path of ['', 'water/']) {
+    const page = await open(path);
+    const loaded = () => page.evaluate(() => [...document.fonts].map(({ family, status }) => `${family} ${status}`));
+    await expect.poll(async () => (await loaded()).join().replaceAll('"', '')).toBe('Letters loaded');
+  }
+});
+
+describe('tabs', () => {
+  const chosen = (page: Page) => page.locator('[role="tab"][aria-selected="true"]').allTextContents();
+
+  it('follow a choice in every row that has it, also on the next page', async () => {
+    const page = await open('water/');
+    expect(await chosen(page)).toEqual(['npm', 'pnpm', 'a']);
+    await page.getByRole('tab', { name: 'yarn' }).click();
+    expect(await chosen(page)).toEqual(['npm', 'yarn', 'a']);
+    await page.getByRole('tab', { name: 'b', exact: true }).click();
+    await page.getByRole('tab', { name: 'pnpm', exact: true }).first().click();
+    expect(await chosen(page)).toEqual(['pnpm', 'pnpm', 'b']);
+    await page.goto(new URL('cups/', site.url).href);
+    expect(await chosen(page)).toEqual(['pnpm', 'b']);
+  });
+
+  it('work without a place to keep the choice', async () => {
+    const off = `Object.defineProperty(window, 'localStorage', { get() { throw new Error('off'); } });`;
+    const page = await open('cups/', {}, off);
+    await page.getByRole('tab', { name: 'yarn' }).click();
+    expect(await chosen(page)).toEqual(['yarn', 'a']);
+  });
+});
+
+describe('copying a page', () => {
+  const stub = `window.copied = []; window.ClipboardItem = class { constructor(all) { this.all = all; } };
+    Object.defineProperty(navigator, 'clipboard', { value: { write: async ([item]) => {
+      window.copied.push(await (await item.all['text/plain']).text()); } } });`;
+
+  it('takes its Markdown, says so, and says its name again', async () => {
+    const page = await open('cups/', {}, stub);
+    const button = page.locator('[data-copy-page]');
+    expect(await button.textContent()).toBe('Copy page');
+    await button.click();
+    await expect.poll(() => button.textContent()).toBe('Copied');
+    await expect.poll(() => page.locator('[data-said]').textContent()).toBe('Copied');
+    await button.click();
+    const copied = () => page.evaluate(() => (window as unknown as { copied: string[] }).copied);
+    await expect.poll(async () => (await copied()).length).toBe(2);
+    expect((await copied())[0]).toMatch(/^# Cups\n\n```sh tab=npm\nuse npm\n```/);
+    await expect.poll(() => button.textContent(), { timeout: 4000 }).toBe('Copy page');
+  });
+
+  it('is not there without a script', async () => {
+    const page = await open('cups/', { javaScriptEnabled: false });
+    expect(await page.locator('[data-copy-page]').isVisible()).toBe(false);
+  });
+});
+
+it('marks the heading a link leads to, also below a high header', async () => {
+  const page = await open('long/');
+  await page.evaluate(() => document.documentElement.style.setProperty('--press-top', '200px'));
+  await page.locator('.contents-list').getByRole('link', { name: 'Two' }).click();
+  const top = () => page.locator('#two').evaluate((heading) => Math.round(heading.getBoundingClientRect().top));
+  await expect.poll(top).toBeGreaterThanOrEqual(200);
+  const current = page.locator('.contents-list [aria-current="true"]');
+  await expect.poll(() => current.textContent()).toBe('Two');
+});

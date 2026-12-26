@@ -6,9 +6,9 @@ import type { PageLink, View } from './view.js';
 export const OnThisPage = (view: View): Renderable => {
   const headings = view.headings.filter(({ level }) => level === 2 || level === 3);
   return (
-    <Show when={headings.length > 0 || view.edit}>
+    <Show when={headings.length > 0 || view.edit || view.markdown}>
       <aside class="text-sm lg:col-start-2 xl:col-start-3 print:hidden">
-        <div class="px-4.5 pb-10 lg:px-0 xl:sticky xl:top-0 xl:max-h-dvh xl:overflow-y-auto xl:py-8.5 xl:pe-1">
+        <div class="px-4.5 pb-10 lg:px-0 xl:sticky xl:top-(--press-top) xl:max-h-[calc(100dvh-var(--press-top))] xl:overflow-y-auto xl:py-8.5 xl:pe-1">
           <Show when={headings.length > 0}>
             <nav class="contents-list hidden xl:block" aria-label={view.texts.onThisPage}>
               <p class="mb-1.5 font-semibold">{view.texts.onThisPage}</p>
@@ -26,15 +26,20 @@ export const OnThisPage = (view: View): Renderable => {
                   )}
                 </For>
               </ul>
-              <Show when={view.edit}>
-                <hr class="my-4 border-line" />
-              </Show>
+              <hr class="my-4 border-line" />
             </nav>
           </Show>
           <Show when={view.edit}>
             <a class="nav inline-block py-1" href={view.edit}>
               {view.texts.edit}
             </a>
+          </Show>
+          <Show when={view.markdown}>
+            <div>
+              <button type="button" class="nav needs-script py-1" data-copy-page={view.markdown}>
+                {view.texts.copyPage}
+              </button>
+            </div>
           </Show>
         </div>
       </aside>

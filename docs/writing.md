@@ -32,7 +32,15 @@ Small guides that fit together. Pick the job.
 - [Choose a cup](start/cups.md) `cups`
 ```
 
-`home: true` draws a guide as the first page of a site: a large title, no side list, a button for a link that stands alone, and a row for each line of a list. It works for any guide.
+`home: true` draws a guide as the first page of a site: a large title, no side list, and a row for each line of a list. It works for any guide.
+
+Above the first `##`, a paragraph with nothing but links becomes buttons. The first is the main one:
+
+```md
+[Start with water](start/water.md) [Choose a cup](start/cups.md)
+```
+
+Each `##` heading starts a section of its own. Its text stands on one side, and code, pictures and live examples on the other. On a narrow screen they stand below each other. A paragraph of links in a section stays links, in bold.
 
 ## Links
 
@@ -109,6 +117,7 @@ More words may follow. GitHub does not show them.
 | `remove=4` | shows lines as removed |
 | `tab=npm` | names the tab of this block |
 | `live` | [runs the block](#live-examples) above its code |
+| `live=only` | [runs it](#without-its-code) and does not show the code |
 | `from=tea.tsx` | [says which file](#from-a-file) the block is a part of |
 | `check=no` | leaves the block out of [the check](#checking-the-examples) |
 
@@ -148,7 +157,7 @@ pnpm add tea
 ```
 ````
 
-The page shows one at a time. The arrow keys move between the names. Without JavaScript, and on paper, all are shown, each with its name.
+The page shows one at a time. The arrow keys move between the names. The choice of the reader is remembered: whoever takes `pnpm` once sees it in all such blocks, on every page. Without JavaScript, and on paper, all are shown, each with its name.
 
 ## Live examples
 
@@ -201,6 +210,17 @@ An example can be a part of a real file, so that the two are never different. Na
 ````
 
 What runs, and what is checked, is the whole file. The block shows the lines that matter. They must stand in the file as they are, one after another. When someone changes the file and not the guide, the build stops and names the block.
+
+### Without its code
+
+`live=only` shows the example and not its code, such as on a first page. With `from`, the block can be empty:
+
+````md
+```tsx live=only from=examples/roast.tsx
+```
+````
+
+The code is then nowhere on the site: not in the search, and not in the [plain text](#as-plain-text). On GitHub the reader sees what stands in the block.
 
 ### In a frame
 
@@ -285,6 +305,8 @@ A link to a page shows its title and description on sites and in apps that ask f
 ## As plain text
 
 Each guide is also there as Markdown, for people and tools that want only the text: that of `/start/water/` is `/start/water/index.md`. A guide that is [not translated](settings.md#guides-that-are-not-translated) has only the one of the original, and a first page that `press` makes has none. Its links lead to the texts of the other guides. It has only what the page shows: none of your comments, and nothing from the top of the file but the title.
+
+The button "Copy page" copies this text.
 
 `/llms.txt` lists all guides with their titles and descriptions, as [llmstxt.org](https://llmstxt.org) proposes.
 

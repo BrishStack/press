@@ -21,7 +21,7 @@ export const NavLinks = (props: { links: PageLink[]; class: string }): Renderabl
 );
 
 /** This page in the other languages. */
-const Languages = (view: View): Renderable => (
+export const Languages = (view: View): Renderable => (
   <Show when={view.languages.length > 0}>
     <details class="menu relative">
       <summary class={`${control} px-3`}>
@@ -52,7 +52,7 @@ const Languages = (view: View): Renderable => (
 );
 
 /** Opens the box for searching, which stands in `Layout`. On a narrow screen it is only its sign. */
-const SearchButton = (view: View): Renderable => (
+export const SearchButton = (view: View): Renderable => (
   <button
     type="button"
     class={`${control} needs-script size-(--ui-control) px-0 text-quiet lg:w-57.5 lg:justify-start lg:px-3`}
@@ -69,7 +69,7 @@ const SearchButton = (view: View): Renderable => (
 );
 
 /** Light, dark, or as the device. The stylesheet shows the one of the three signs that is chosen. */
-const ThemeButton = (view: View): Renderable => (
+export const ThemeButton = (view: View): Renderable => (
   <button type="button" class={`${control} needs-script size-(--ui-control) px-0`} data-theme-button>
     <For
       each={
@@ -96,6 +96,9 @@ const isLatin = (text: string) => /^[\p{Script=Latin}\P{L}]*$/u.test(text);
 /** The line at the top: the name of the site, its links, the languages and the theme. */
 export const Header = (view: View): Renderable => (
   <header class="border-b border-line print:hidden">
+    <Show when={view.notice}>
+      <p class="press-notice">{view.notice}</p>
+    </Show>
     <div class="mx-auto flex min-h-15 max-w-352 flex-wrap items-center gap-x-6.5 gap-y-2 px-4.5 py-2.5 lg:px-7">
       <a
         class={`nav text-ink text-[1.0625rem] font-bold ${isLatin(view.site ?? view.texts.home) ? 'tracking-tight' : ''}`}
@@ -109,9 +112,9 @@ export const Header = (view: View): Renderable => (
         </nav>
       </Show>
       <div class="ms-auto flex flex-wrap items-center justify-end gap-2.5">
-        <SearchButton {...view} />
-        <Languages {...view} />
-        <ThemeButton {...view} />
+        <view.parts.SearchButton {...view} />
+        <view.parts.Languages {...view} />
+        <view.parts.ThemeButton {...view} />
       </div>
     </div>
   </header>

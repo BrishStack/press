@@ -33,6 +33,11 @@
     height: 100%;
     border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   }
+  /* One whose code is not shown has no box around it. */
+  .run.alone {
+    margin-block: 0.875rem;
+    padding: 0;
+  }
   body > .run {
     min-height: 100dvh;
   }

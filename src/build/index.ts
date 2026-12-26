@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, statSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { escapeHtml } from '@brishstack/web/server';
 import { decode, realPath, toAddress } from '../address.js';
@@ -17,10 +17,11 @@ import { createSite, firstPages } from '../pages/site.js';
 import { makeIndex } from '../search/make.js';
 import { type Texts, textsFor } from '../theme/texts.js';
 import type { View } from '../theme/view.js';
-import { drawBody, drawFrame, drawMoved, drawPage, LIVE, PLAIN, policyFor } from './document.js';
+import { drawBody, drawFrame, drawIcon, drawMoved, drawPage, LIVE, PLAIN, policyFor } from './document.js';
 import { drawScript } from './script.js';
 import { createShare } from './share.js';
 import { drawStyle, findClasses } from './style.js';
+import { readTheme } from './theme.js';
 import { checkPaths, type Files, openOutput, writeFiles } from './write.js';
 
 /** The file of an address: `/a%20b/` → `a b/index.html`. */
@@ -95,7 +96,7 @@ export interface Site {
  * Gets ready to draw the site of these settings, as often as asked. A guide is read again each time, but its Markdown
  * is only drawn again when its text, or the answer to one of its links, is another one. The page around it is only drawn
  * again when something in it is. `out` is not read, and `onOutside` hears of the files outside the sources that guides
- * link to. `check` is for all that `bspress check` looks at, TypeScript included. An example may find a new file
+ * link to, and of those of the theme. `check` is for all that `bspress check` looks at, TypeScript included. An example may find a new file
  * in place of one that it had, so its script is only kept when the drawing is not told of any.
  */
 export async function createDrawing(
@@ -219,6 +220,11 @@ export async function createDrawing(
       return path;
     };
     const classes = new Set<string>();
+    const { icon } = settings;
+    const iconPath =
+      icon && `assets/icon-${createHash('sha256').update(icon.data).digest('hex').slice(0, 10)}.${icon.type}`;
+    const iconLine = iconPath ? [drawIcon(settings.base + iconPath)] : [];
+    if (icon && iconPath) files.set(iconPath, { text: icon.data });
     const add = (file: string, view: View, head: string[], isLive = false) => {
       const key = createHash('sha1').update(JSON.stringify(view)).digest('hex');
       let last = bodies.get(file);
@@ -231,7 +237,9 @@ export async function createDrawing(
       }
       const { body } = last;
       for (const each of last.classes) classes.add(each);
-      files.set(file, { text: drawPage(view, settings.base, body, isLive, searchOf(view.language), head) });
+      files.set(file, {
+        text: drawPage(view, settings.base, body, isLive, searchOf(view.language), [...iconLine, ...head]),
+      });
     };
 
     /** What becomes of a guide: that of the last time, when nothing in it can be different. */
@@ -287,19 +295,18 @@ export async function createDrawing(
     const sitemap = share.sitemap();
     if (sitemap) files.set('sitemap.xml', { text: sitemap });
     if (share.picture) files.set(...share.picture);
-    const theme = settings.theme && {
-      name: relative(folder, settings.theme),
-      text: readFileSync(settings.theme, 'utf8'),
-    };
-    const style = drawStyle(classes, colours.css(), theme || undefined);
-    problems.push(...style.problems);
+    const theme = settings.theme === undefined ? undefined : readTheme(settings.theme, folder);
+    for (const file of theme?.files ?? []) onOutside?.(file);
+    for (const [path, copy] of theme?.copies ?? []) files.set(path, { copy });
+    const style = drawStyle(classes, colours.css(), theme);
+    problems.push(...(theme?.problems ?? []), ...style.problems);
     stopOn(problems);
 
     files.set(PLAIN.style, { text: style.css });
     files.set(PLAIN.script, { text: await drawScript('index') });
     if (live.shown.size) {
       const all = new Set([...classes, 'sr-only', ...live.classes]);
-      files.set(LIVE.style, { text: drawStyle(all, colours.css(), theme || undefined, live.style).css });
+      files.set(LIVE.style, { text: drawStyle(all, colours.css(), theme, live.style).css });
       files.set(LIVE.script, { text: await drawScript('live') });
     }
     for (const [path, file] of pictures) files.set(decode(path.slice(1)), { copy: file });
