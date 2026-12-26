@@ -4,7 +4,9 @@ import { type AddressInfo, createServer } from 'node:net';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
+import { cannotListen } from '../src/dev/port.js';
 import { runCli } from '../src/cli.js';
+import { explain } from '../src/fail.js';
 import { version } from '../src/index.js';
 import { folder, settings } from './folder.js';
 
@@ -61,11 +63,24 @@ describe('bspress', () => {
       code: 1,
       text: expect.stringContaining('! --host needs'),
     });
+  });
+
+  it('says what to change when it cannot listen', async () => {
+    const root = folder({ 'docs/index.md': '# A' });
+    await run(root, 'build');
     // An address that this computer does not have.
-    expect(await run(root, 'dev', '--host', '192.0.2.1')).toMatchObject({
-      code: 1,
-      text: expect.stringContaining('192.0.2.1'),
-    });
+    for (const command of ['dev', 'preview'])
+      expect(await run(root, command, '--host', '192.0.2.1')).toEqual({
+        code: 1,
+        text: '! @brishstack/press: "192.0.2.1" is not an address of this computer. Give another one with --host',
+      });
+    // Not every computer has these.
+    const told = (code: string) => () =>
+      cannotListen(Object.assign(new Error(code), { code }), { port: 80, host: 'tea' });
+    expect(told('EACCES')).toThrow('port 80 is not allowed here. Give another one with --port, such as 5173');
+    for (const code of ['ENOTFOUND', 'EAI_AGAIN'])
+      expect(told(code)).toThrow('there is no address "tea". Give another one with --host');
+    expect(told('EMFILE')).toThrow(/^EMFILE$/);
   });
 
   it('checks, and builds only what the check finds right', async () => {
@@ -83,6 +98,17 @@ describe('bspress', () => {
     });
     expect(await run(root, 'build', '--check')).toMatchObject({ code: 0 });
     expect(await run(root, 'check', '--check')).toMatchObject({ code: 1 });
+  });
+
+  it('says plainly what the computer refuses', () => {
+    const error = (message: string, more: object) => Object.assign(new Error(message), more);
+    // A full disk names no file, and what deletes one has a message of another form.
+    const full = error('ENOSPC: no space left on device, write', { code: 'ENOSPC', syscall: 'write' });
+    expect(explain(full, '/a')).toBe('@brishstack/press: no space left on device');
+    const shut = error("EACCES, Permission denied: '/a/b'", { code: 'EACCES', path: '/a/b' });
+    expect(explain(shut, '/a')).toBe('@brishstack/press: "b" cannot be used: permission denied');
+    const message = 'connect ECONNREFUSED 127.0.0.1:9';
+    expect(explain(error(message, { code: 'ECONNREFUSED', syscall: 'connect' }), '/a')).toBe(message);
   });
 
   it('helps', async () => {

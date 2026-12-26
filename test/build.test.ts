@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -7,6 +8,7 @@ import {
   renameSync,
   rmdirSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -52,6 +54,7 @@ describe('the sample site', () => {
           .replaceAll('><', '>\n<')
           // These change with the packages that the examples use.
           .replace(/ {2}"assets\/(?:live\/|search-).*\n/g, '')
+          .replace(/^( {2}".*": )"[\da-f]{40}"/gm, '$1"…"')
           .replace(/(assets\/(?:live\/example|search-\w+)-)[\w-]+/g, '$1…'),
       ).toMatchFileSnapshot(`site/expected/${file}`);
     expect(made.filter(isRead)).toEqual(files(join(site, 'expected')));
@@ -358,14 +361,115 @@ describe('the output folder', () => {
       expect(existsSync(join(root, name)), name).toBe(true);
   });
 
-  it('can be cleaned up after a build that was stopped', async () => {
+  it('stays as it is when a page in it is no longer what press wrote', async () => {
+    const root = folder(guides);
+    await build(root);
+    const mine = join(root, 'dist/b/index.html');
+    writeFileSync(mine, 'mine');
+    const before = readFileSync(join(root, 'dist/index.html'), 'utf8');
+    writeFileSync(join(root, 'docs/index.md'), '# New');
+    const message =
+      '"dist/b/index.html" is not as press wrote it. Move it out of "dist" to keep it, or delete it. Nothing was changed';
+    await expect(build(root)).rejects.toThrow(message);
+    // Also when there is no such page any more.
+    rmSync(join(root, 'docs/b.md'));
+    await expect(build(root)).rejects.toThrow(message);
+    expect(page(root, 'index.html')).toBe(before);
+    expect(readFileSync(mine, 'utf8')).toBe('mine');
+    renameSync(mine, join(root, 'mine.html'));
+    await build(root);
+    expect(page(root, 'index.html')).toContain('New');
+    // Now it has nothing to do with press.
+    mkdirSync(dirname(mine), { recursive: true });
+    renameSync(join(root, 'mine.html'), mine);
+    await build(root);
+    expect(readFileSync(mine, 'utf8')).toBe('mine');
+  });
+
+  it('says how many files were changed when it is more than one', async () => {
+    const root = folder(guides);
+    await build(root);
+    for (const name of ['404.html', 'index.html', 'b/index.html']) writeFileSync(join(root, 'dist', name), 'mine');
+    await expect(build(root)).rejects.toThrow('"dist/404.html" and 2 more are not as press wrote them. Move them');
+  });
+
+  it('may have a list of an older press, which only has names', async () => {
+    const root = folder(guides);
+    await build(root);
+    const list = Object.keys(JSON.parse(page(root, '.bspress')).files);
+    writeFileSync(join(root, 'dist/.bspress'), JSON.stringify({ files: list }));
+    writeFileSync(join(root, 'dist/b/index.html'), 'from an older press');
+    rmSync(join(root, 'docs/b.md'));
+    await build(root);
+    expect(files(join(root, 'dist'))).toEqual(made);
+  });
+
+  it('stays as it is when the new files cannot all be written', async () => {
+    const root = folder({ ...guides, 'docs/index.md': '# A\n\n![p](p.png)' });
+    await build(root);
+    const now = () =>
+      readdirSync(join(root, 'dist'), { recursive: true, encoding: 'utf8' })
+        .sort()
+        .map((name) => [name, statSync(join(root, 'dist', name)).mtimeMs]);
+    const before = now();
+    const output = openOutput(await readConfig(root), join(root, 'dist'));
+    const some: Files = new Map([
+      ['index.html', { text: 'new' }],
+      ['p.png', { copy: join(root, 'nope') }],
+    ]);
+    expect(() => writeFiles(output, some)).toThrow(
+      '"dist" could not be written: "nope" cannot be used: no such file or directory. Nothing in it was changed',
+    );
+    expect(now()).toEqual(before);
+  });
+
+  it('has no bits of a first site that could not be written', async () => {
     const root = folder(guides);
     const output = openOutput(await readConfig(root), join(root, 'dist'));
     const some: Files = new Map([
       ['a.html', { text: '' }],
       ['b.png', { copy: join(root, 'nope') }],
     ]);
-    expect(() => writeFiles(output, some)).toThrow('ENOENT');
+    expect(() => writeFiles(output, some)).toThrow('Nothing in it was changed');
+    expect(files(join(root, 'dist'))).toEqual([]);
+    await build(root);
+    expect(files(join(root, 'dist'))).toEqual([...made, ...b].sort());
+  });
+
+  // On Windows a folder that is only for reading can be written to.
+  it.skipIf(process.platform === 'win32')('can be put right after a build that stopped halfway', async () => {
+    const root = folder({ ...guides, 'docs/c/d.md': '# D' });
+    await build(root);
+    writeFileSync(join(root, 'docs/index.md'), '# New');
+    chmodSync(join(root, 'dist/c/d'), 0o555);
+    const message =
+      '"dist" could not be written: "dist/c/d/index.html" cannot be used: permission denied. The site in it is not whole: solve this, and build again';
+    await expect(build(root)).rejects.toThrow(message);
+    // The old page or the new one, but never none.
+    for (const name of ['index.html', 'b/index.html', 'c/d/index.html'])
+      expect(existsSync(join(root, 'dist', name)), name).toBe(true);
+    expect(readdirSync(join(root, 'dist'))).not.toContain('.bspress-new');
+    // A second time, with other words again.
+    writeFileSync(join(root, 'docs/index.md'), '# Newer');
+    await expect(build(root)).rejects.toThrow(message);
+    chmodSync(join(root, 'dist/c/d'), 0o755);
+    // What a person changes meanwhile is still seen.
+    const kept = readFileSync(join(root, 'dist/b/index.html'));
+    writeFileSync(join(root, 'dist/b/index.html'), 'mine');
+    await expect(build(root)).rejects.toThrow('"dist/b/index.html" is not as press wrote it');
+    writeFileSync(join(root, 'dist/b/index.html'), kept);
+    rmSync(join(root, 'docs/c'), { recursive: true });
+    await build(root);
+    expect(page(root, 'index.html')).toContain('Newer');
+    expect(files(join(root, 'dist'))).toEqual([...made, ...b].sort());
+  });
+
+  it('loses what a build left that was ended by force', async () => {
+    const root = folder({ ...guides, 'dist/.bspress-new/0': 'x' });
+    await build(root);
+    expect(files(join(root, 'dist'))).toEqual([...made, ...b].sort());
+    mkdirSync(join(root, 'dist/.bspress-new'));
+    writeFileSync(join(root, 'dist/.bspress-new/0'), 'x');
     await build(root);
     expect(files(join(root, 'dist'))).toEqual([...made, ...b].sort());
   });
@@ -377,7 +481,14 @@ describe('the output folder', () => {
   });
 
   it('is left alone when its list cannot be read', async () => {
-    for (const mark of ['Made by `bspress build`.\n', '{}', '{"files":[1]}', 'null']) {
+    for (const mark of [
+      'Made by `bspress build`.\n',
+      '{}',
+      '{"files":[1]}',
+      'null',
+      '{"files":{"x.html":1}}',
+      '{"files":null}',
+    ]) {
       const root = folder({ ...guides, 'dist/.bspress': mark, 'dist/x.html': '' });
       await expect(build(root)).rejects.toThrow('"dist/.bspress" does not say which files press made');
       expect(files(join(root, 'dist'))).toEqual(['.bspress', 'x.html']);

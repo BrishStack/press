@@ -203,11 +203,17 @@ export default defineConfig({ theme: './theme.css' });
 }
 ```
 
-The first block is for light and for all that is the same in both. The second is for readers who choose dark, the third for those whose device is dark. The names are those of `@brishstack/ui`, and a theme made with its `createTheme()` works as it is. It can hold rules of your own too. It cannot import other files, except from `https:`. No file next to it is copied to the site: write a picture or a font in `url()` with a full address, such as `https://…`.
+The first block is for light and for all that is the same in both. The second is for readers who choose dark, the third for those whose device is dark. Paper always gets the light values. The names are those of `@brishstack/ui`, and a theme made with its `createTheme()` works as it is. It can hold rules of your own too. It cannot import other files, except from `https:`. No file next to it is copied to the site: write a picture or a font in `url()` with a full address, such as `https://…`.
 
 ## `parts`
 
-The page is made of `Layout`, `Header`, `Side`, `OnThisPage`, `Pager`, `Home` and `Missing`. Put your own function in place of any of them. This one adds a line above the header:
+The page is made of `Layout`, `Header`, `Side`, `OnThisPage`, `Pager`, `Home` and `Missing`. Put your own function in place of any of them. A part is written with `html` of `@brishstack/web`, so install that too:
+
+```sh
+npm install --save-dev @brishstack/web
+```
+
+This one adds a line above the header:
 
 ```ts press.config.ts
 import { defineConfig } from '@brishstack/press';

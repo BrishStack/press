@@ -1,6 +1,7 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { decode, realPath, toAddress } from '../address.js';
+import { MARK } from '../build/write.js';
 import type { SideGroup } from '../config/define.js';
 import type { Settings, SiteSource } from '../config/index.js';
 import type { Problem } from '../fail.js';
@@ -42,13 +43,13 @@ export type LeftOut = Pick<Page, 'file' | 'source'>;
 /** The page of its folder. */
 export const isIndex = (file: string) => /^(?:index|readme)\.md$/i.test(basename(file));
 
-/** Every guide in a folder. Hidden files, installed packages, links to other places and the output are left out. */
+/** Every guide in a folder. Hidden files, installed packages, links to other places and what was built are left out. */
 function* guides(folder: string, out: string | undefined): Generator<string> {
   for (const entry of readdirSync(folder, { withFileTypes: true })) {
     if (entry.name.startsWith('.') || entry.name === 'node_modules') continue;
     const path = join(folder, entry.name);
     if (entry.isDirectory()) {
-      if (realPath(path) !== out) yield* guides(path, out);
+      if (realPath(path) !== out && !existsSync(join(path, MARK))) yield* guides(path, out);
     } else if (entry.isFile() && /\.md$/i.test(entry.name)) yield path;
   }
 }

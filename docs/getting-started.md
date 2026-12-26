@@ -18,7 +18,7 @@ pnpm add --save-dev @brishstack/press vite
 bun add --dev @brishstack/press vite
 ```
 
-It needs Node 22 or newer. The packages that draw the pages come with it.
+It needs Node 22.12 or newer. The packages that draw the pages come with it.
 
 ## Start
 
@@ -118,7 +118,11 @@ npx bspress preview --out site
 
 The file `.bspress` in it lists what `press` made. The next build deletes and replaces only those files. What you put there yourself, such as a `CNAME`, stays. When a page needs the place of such a file, the build stops and names it, and changes nothing.
 
-`press` does not take a folder with files in it that has no such list, or one that holds your guides. A folder with only `.git` in it is fine. Guides inside the output folder are not read.
+The list also tells whether a file is still as `press` wrote it. When you, or another program, changed one, the build stops and names it, and changes nothing. Move the file out of the folder to keep it, or delete it. So let a program that changes the pages work on a copy of the folder.
+
+The new files are all written before the first old one goes. When the disk is full, for example, the site stays as it was. A message says so, or that the site is not whole and needs another build.
+
+`press` does not take a folder with files in it that has no such list, or one that holds your guides. A folder with only `.git` in it is fine. Guides inside the output folder are not read, and neither are those in any other folder with a `.bspress`.
 
 The folder also gets:
 

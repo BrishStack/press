@@ -21,6 +21,12 @@ const ADDRESS =
 
 const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&amp;': '&' };
 
+/** Keeps the dark values from paper, which is white: those of the theme, of the user and of the examples. */
+const onScreen = (css: string): string =>
+  css
+    .replace(/@media \((prefers-color-scheme:\s*dark)\)\s*\{/g, '@media screen and ($1){')
+    .replace(/(?<=^|[{};]\s*)\.dark\s*\{[^{}]*\}/g, '@media screen{$&}');
+
 /** Adds the classes in the markup of the theme to a set. */
 export function findClasses(html: string, found: Set<string>): void {
   for (const [, double, single, bare] of html.matchAll(/\sclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi))
@@ -64,5 +70,5 @@ export function drawStyle(
   // Classes that are not of `css`, such as those of press.css, are no mistake.
   for (const message of warnings)
     if (!message.startsWith('Unknown class')) problems.push({ file: theme!.name, message });
-  return { css, problems };
+  return { css: onScreen(css), problems };
 }

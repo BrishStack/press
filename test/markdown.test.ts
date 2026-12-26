@@ -169,6 +169,14 @@ describe('Markdown of GitHub', () => {
     expect(table).not.toContain('style=');
   });
 
+  it('draws no heading where a table has none', async () => {
+    const table = await html('|  | a |\n| :-: | --- |\n| 1 | 2 |');
+    expect(table).toContain('<td class="align-center"></td>\n<th>a</th>');
+    expect(table).toContain('<th>a</th>\n</tr>');
+    const { markdown } = await draw('|  | a |\n| :-: | --- |\n| 1 | 2 |');
+    expect(markdown).toBe('|  | a |\n| :---: | --- |\n| 1 | 2 |\n');
+  });
+
   it('makes links of whole addresses only', async () => {
     expect(await html('See https://x.y/a_b?c=1&d. Or `https://x.y`, [https://x.y](z), <https://x.y>.')).toBe(
       '<p>See <a href="https://x.y/a_b?c=1&amp;d">https://x.y/a_b?c=1&amp;d</a>. Or <code>https://x.y</code>, <a href="z">https://x.y</a>, <a href="https://x.y">https://x.y</a>.</p>\n',

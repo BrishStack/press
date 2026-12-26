@@ -6,7 +6,7 @@ import { type Files, MARK, readMade } from '../build/write.js';
 import { readConfig } from '../config/index.js';
 import { fail } from '../fail.js';
 import { type ServeOptions, type Served, urlsOf, viteOptions } from './index.js';
-import { freePort } from './port.js';
+import { cannotListen, freePort } from './port.js';
 import { guard, readFiles, sendFile } from './send.js';
 
 /** Shows a built site as a web server would. A new build is seen at once. */
@@ -30,6 +30,6 @@ export async function preview(folder: string, out: string, { port, host }: Serve
           ),
       },
     ],
-  });
+  }).catch((reason: unknown) => cannotListen(reason, { port, host }));
   return { urls: urlsOf(server, base), close: () => server.close() };
 }

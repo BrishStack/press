@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { build, createDrawing } from '../src/build/index.js';
+import { build, check, createDrawing } from '../src/build/index.js';
 import { readConfig } from '../src/config/index.js';
 import { folder, settings } from './folder.js';
 
@@ -23,6 +23,18 @@ async function make(files: Record<string, string>) {
     scripts: live.filter((name) => name.endsWith('.js')).map((n) => read(`assets/live/${n}`)),
   };
 }
+
+describe('a package.json that cannot be read', () => {
+  it.each(['{ "name": "tea", }', ''])('is named: %j', async (text) => {
+    const root = folder({ 'site/docs/index.md': `# A\n\n${fence(TEA)}`, 'package.json': text });
+    const site = join(root, 'site');
+    for (const start of [build(site), check(site)])
+      await expect(start).rejects.toThrow('@brishstack/press: "../package.json" is not valid JSON: ');
+    writeFileSync(join(root, 'package.json'), 'null');
+    await build(site);
+    await check(site);
+  });
+});
 
 describe('files that an example uses', () => {
   it('go with it: modules, styles and pictures', async () => {

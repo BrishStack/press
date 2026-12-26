@@ -95,13 +95,14 @@ export interface Site {
  * Gets ready to draw the site of these settings, as often as asked. A guide is read again each time, but its Markdown
  * is only drawn again when its text, or the answer to one of its links, is another one. The page around it is only drawn
  * again when something in it is. `out` is not read, and `onOutside` hears of the files outside the sources that guides
- * link to. `check` is for all that `bspress check` looks at, TypeScript included.
+ * link to. `check` is for all that `bspress check` looks at, TypeScript included. An example may find a new file
+ * in place of one that it had, so its script is only kept when the drawing is not told of any.
  */
 export async function createDrawing(
   settings: Settings,
   out: string,
   { check = false, onOutside }: { check?: boolean; onOutside?: (file: string) => void } = {},
-): Promise<() => Promise<Site>> {
+): Promise<(hasNew?: boolean) => Promise<Site>> {
   const { folder } = settings;
   // Keeps the colours of code that is gone, which no page uses: `build` draws only once.
   const colours = await createColours();
@@ -179,7 +180,8 @@ export async function createDrawing(
     return { problems, checked, shown, files, classes: made.classes, style };
   }
 
-  return async () => {
+  return async (hasNew = false) => {
+    if (hasNew) last = undefined;
     const { pages, problems, leftOut } = findPages(settings, out);
     if (!pages.length)
       fail(`there is no guide in ${settings.sources.map(({ from }) => relative(folder, from) || '.').join(', ')}`);

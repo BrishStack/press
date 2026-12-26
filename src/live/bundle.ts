@@ -60,6 +60,8 @@ export async function bundle(settings: Settings, examples: Example[], known: Set
     problems: [],
   };
   if (!live.length) return result;
+  /** Where packages are looked for, and the one that each place is a part of. */
+  const places = packagePlaces(settings).map((place) => ({ place, self: packageOf(join(place, 'x')) }));
   const { transform } = await import('@brishstack/compiler');
   const { default: brishstack } = await import('@brishstack/compiler/vite');
 
@@ -148,12 +150,11 @@ export async function bundle(settings: Settings, examples: Example[], known: Set
       }
       // One copy of each package for all examples: that of the site.
       let why = '';
-      for (const place of packagePlaces(settings))
+      for (const { place, self } of places)
         try {
           const found = await this.resolve(source, join(place, 'x'), { skipSelf: true });
           if (!found) continue;
           const name = nameOf(source);
-          const self = packageOf(join(place, 'x'));
           const folder = findPackage(name, place) ?? (self?.name === name ? self.at : undefined);
           const file = withoutQuery(found.id);
           if (found.id.startsWith('__vite-browser-external')) why = `"${source}" does not work in a browser`;

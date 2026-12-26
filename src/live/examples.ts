@@ -2,9 +2,9 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, posix, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'vite';
-import { decode, isInside, realPath } from '../address.js';
+import { decode, isInside, realPath, toPath } from '../address.js';
 import type { Settings, SiteSource } from '../config/index.js';
-import type { Problem } from '../fail.js';
+import { fail, type Problem } from '../fail.js';
 import { type CodeInfo, isScript } from '../markdown/index.js';
 import type { Page } from '../pages/find.js';
 
@@ -19,12 +19,21 @@ export interface Example {
   own: string | undefined;
 }
 
+function readPackage(about: string, file: string): { name?: string; version: string } {
+  try {
+    return JSON.parse(readFileSync(about, 'utf8')) ?? {};
+  } catch (reason) {
+    return fail(`"${toPath(relative(dirname(file), about))}" is not valid JSON: ${(reason as Error).message}`, reason);
+  }
+}
+
 /** The package that a file is in: its folder, name and version. */
 export function packageOf(file: string): { at: string; name: string; version: string } | undefined {
   for (let at = dirname(file); at !== dirname(at); at = dirname(at)) {
     const about = join(at, 'package.json');
+    if (!existsSync(about)) continue;
+    const { name, version } = readPackage(about, file);
     // Some have more of them inside, without a name.
-    const { name, version } = existsSync(about) ? JSON.parse(readFileSync(about, 'utf8')) : {};
     if (name) return { at, name, version };
   }
   return undefined;

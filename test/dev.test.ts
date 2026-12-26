@@ -176,6 +176,30 @@ describe('bspress dev', () => {
     await shows('/bn/a/', 'role="note"');
   });
 
+  it('runs an example with a new file that it now finds', async () => {
+    const example = `import { cup } from './cup.js';
+const all = import.meta.glob('./all/*.ts', { eager: true, import: 'default' });
+export default () => <p>{cup}{Object.values(all).join()}</p>;`;
+    const root = folder({
+      'docs/index.md': `# A\n\n\`\`\`tsx live\n${example}\n\`\`\`\n`,
+      'docs/cup.ts': "export const cup = 'the first';",
+      'docs/all/a.ts': "export default 'one of all';",
+    });
+    const { get, write } = await start(root);
+    const script = async () => {
+      const [, path = ''] = /data-live="([^"]+)"/.exec((await get('/')).body) ?? [];
+      return (await get(path)).body;
+    };
+    expect(await script()).toMatch(/the first[\s\S]*one of all|one of all[\s\S]*the first/);
+    write('docs/all/b.ts', "export default 'two of all';");
+    await expect.poll(script, { timeout: 4000 }).toContain('two of all');
+    // What an import finds first.
+    write('docs/cup.js', "export const cup = 'the second';");
+    await expect.poll(script, { timeout: 4000 }).toContain('the second');
+    rmSync(join(root, 'docs/cup.js'));
+    await expect.poll(script, { timeout: 4000 }).toContain('the first');
+  });
+
   it('shows sources beside the folder, and files that they link to', async () => {
     const edit = 'https://github.com/a/b/edit/main/docs/:path';
     const root = folder({

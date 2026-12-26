@@ -3,7 +3,7 @@ import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Renderable } from '@brishstack/js';
 import { loadConfigFromFile } from 'vite';
-import { decode, isInside, realPath, toAddress } from '../address.js';
+import { asNamed, decode, isInside, realPath, toAddress, toPath } from '../address.js';
 import { fail, OURS } from '../fail.js';
 import { pictureSize, pictureType, type Size } from '../pages/picture.js';
 import { parts } from '../theme/index.js';
@@ -130,6 +130,9 @@ function readPicture({ from, text }: SharedPicture, folder: string): SitePicture
   if (!type || ['svg', 'avif'].includes(type))
     return ' must be a PNG, JPEG, GIF or WebP file, which other sites can show';
   if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return `: there is no file "${from}"`;
+  const named = toPath(relative(folder, asNamed(folder, file)));
+  if (named !== toPath(relative(folder, file)))
+    return `: "${from}" is named "${named}". Capitals matter on most servers`;
   const data = readFileSync(file);
   const size = pictureSize(data, type);
   return size ? { ...size, file, data, type, text } : `: the size of "${from}" cannot be read`;

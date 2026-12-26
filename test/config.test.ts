@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readConfig } from '../src/config/index.js';
@@ -63,6 +63,12 @@ describe('settings', () => {
     expect(site).toBe('https://xn--b5b7e.example');
     expect(picture).toMatchObject({ type: 'png', width: 1200, height: 630, text: 'Tea' });
     expect(files).toContain(join(root, 'p.PNG'));
+    // Where capitals make no difference.
+    if (existsSync(join(root, 'p.png'))) {
+      writeFileSync(join(root, 'press.config.js'), config.replace('p.PNG', 'p.png'));
+      await expect(readConfig(root)).rejects.toThrow('"picture.from": "./p.png" is named "p.PNG". Capitals matter');
+      writeFileSync(join(root, 'press.config.js'), config);
+    }
     writeFileSync(join(root, 'p.PNG'), 'no');
     await expect(readConfig(root)).rejects.toThrow('"picture.from": the size of "./p.PNG" cannot be read');
   });

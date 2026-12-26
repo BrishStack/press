@@ -23,7 +23,7 @@ const address: Check = (value, name) => {
   if (path.startsWith('//') || /[?#\\]/.test(path) || parts.some((part) => /^\.\.?$/.test(part) || part.includes('\0')))
     wrong(name, 'must be an address without "..", "//", "?", "#", "\\" or "%00"');
   const first = parts.find(Boolean) ?? '';
-  if (/^\.(?:git|bspress)$/i.test(first)) wrong(name, `cannot start with "/${first}"`);
+  if (/^\.(?:git|bspress(?:-new)?)$/i.test(first)) wrong(name, `cannot start with "/${first}"`);
 };
 
 const part: Check = (value, name) => {

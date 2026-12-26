@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
-import { decode, isInside, realPath, toAddress } from '../address.js';
+import { asNamed, decode, isInside, realPath, toAddress, toPath } from '../address.js';
 import type { Settings, SiteSource } from '../config/index.js';
 import type { Target } from '../markdown/index.js';
 import { isIndex, type LeftOut, type Page, place } from './find.js';
@@ -150,7 +150,12 @@ export function createLinks(
       return {
         problem: `"${relative(dirname(page.file), file)}" is a symbolic link that leads out of the folder of its guides`,
       };
-    // The same file may be written in two ways: with other capitals, or with a letter such as ড় typed the other way.
+    const named = asNamed(page.source.from, file);
+    if (named !== file) {
+      const [as, is] = [file, named].map((each) => toPath(relative(dirname(page.file), each)));
+      return { problem: `"${as}" is named "${is}". Capitals matter on most servers` };
+    }
+    // The same file may be written in two ways, with a letter such as ড় typed the other way.
     const first = taken.get(key) ?? { path, file, real };
     if (first.real !== real) return { problem: `${show(file)} has the address ${path}, as ${show(first.file)} has` };
     taken.set(key, first);

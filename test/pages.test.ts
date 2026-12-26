@@ -37,6 +37,28 @@ describe('pages', () => {
     expect((await find({ 'docs/index.md': '' })).pages[0]?.title).toBe('Home');
   });
 
+  it('are not read in a folder that press made, wherever it is', async () => {
+    const { paths, problems } = await find(
+      {
+        'docs/a.md': '',
+        'docs/site/.bspress': '{}',
+        'docs/site/a.md': '',
+        'docs/site/b/c.md': '',
+        // A source that is in such a folder itself is one all the same.
+        'docs/api/.bspress': '{}',
+        'docs/api/x.md': '',
+      },
+      {
+        sources: [
+          { from: 'docs', at: '/' },
+          { from: 'docs/api', at: '/api' },
+        ],
+      },
+    );
+    expect(paths).toEqual(['/a/', '/api/x/']);
+    expect(problems).toEqual([]);
+  });
+
   it('take index.md and README.md as the page of their folder', async () => {
     const { paths } = await find({
       'docs/README.md': '',

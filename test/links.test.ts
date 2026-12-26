@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readConfig } from '../src/config/index.js';
@@ -190,14 +190,20 @@ describe('pictures', () => {
     expect(all.pictures.size).toBe(1);
   });
 
-  it('are copied once, whatever capitals a disk accepts', async () => {
-    const root = folder({ 'docs/a.md': '', 'docs/p.png': png(1, 1) });
+  it('need the capitals of the file, also on a disk that accepts others', async () => {
+    const root = folder({ 'docs/a.md': '', 'docs/Shots/p.png': png(1, 1) });
+    symlinkSync('Shots', join(root, 'docs/link'));
     const read = await readConfig(root);
     const { pages } = findPages(read);
     const all = createLinks(read, pages);
-    all.picture(pages[0]!, 'p.png');
-    all.picture(pages[0]!, 'P.png');
-    expect([...all.pictures.keys()]).toEqual(['/p.png']);
+    const isStrict = !existsSync(join(root, 'docs/shots'));
+    for (const name of ['shots/p.png', 'Shots/P.png', 'link/P.png'])
+      for (const { problem } of [all.picture(pages[0]!, name), all.link(pages[0]!, name)]) {
+        const right = name.replace('shots', 'Shots').replace('P.', 'p.');
+        expect(problem).toContain(isStrict ? 'there is no' : `"${name}" is named "${right}". Capitals matter`);
+      }
+    for (const name of ['Shots/p.png', './Shots/../Shots/p.png', 'link/p.png'])
+      expect(all.picture(pages[0]!, name).problem, name).toBeUndefined();
   });
 
   it('cannot share an address', async () => {

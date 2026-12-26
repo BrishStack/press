@@ -20,6 +20,17 @@ const answers = (port: number, host: string) =>
       .on('timeout', () => end(false));
   });
 
+/** Stops, and says which option to change when a server cannot start with those it was given. */
+export function cannotListen(reason: unknown, { port, host }: { port: number; host: string }): never {
+  const { code } = reason as NodeJS.ErrnoException;
+  if (code === 'EACCES') fail(`port ${port} is not allowed here. Give another one with --port, such as 5173`, reason);
+  if (code === 'EADDRNOTAVAIL')
+    fail(`"${host}" is not an address of this computer. Give another one with --host`, reason);
+  if (code === 'ENOTFOUND' || code === 'EAI_AGAIN')
+    fail(`there is no address "${host}". Give another one with --host`, reason);
+  throw reason;
+}
+
 /**
  * The first port from this one on that no other program has on either address of `localhost`. Vite only sees one that
  * has the address it takes itself: people could then see the other program in place of the site.

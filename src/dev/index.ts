@@ -14,7 +14,7 @@ import type { Files } from '../build/write.js';
 import { readConfig, type Settings } from '../config/index.js';
 import { explain } from '../fail.js';
 import { live } from './live.js';
-import { freePort } from './port.js';
+import { cannotListen, freePort } from './port.js';
 import { guard, send, sendFile } from './send.js';
 
 export interface ServeOptions {
@@ -89,9 +89,11 @@ export async function dev(
     plugins: [{ name: 'press', configureServer: ({ middlewares }) => void middlewares.use(guard(answer)) }],
   });
 
-  let draw: (() => Promise<Site>) | undefined;
+  let draw: ((hasNew?: boolean) => Promise<Site>) | undefined;
   /** Whether the settings must be read again. */
   let stale = true;
+  /** Whether there are files that were not there the last time. */
+  let hasNew = false;
   let files: Files = new Map();
   /** Why there is no site to show, or an empty text. */
   let problem = '';
@@ -123,7 +125,9 @@ export async function dev(
         for (const path of [...settings.sources.map(({ from }) => from), ...settings.files]) watch(path);
         draw = await createDrawing(settings, out, { onOutside: watchFile });
       }
-      const site = await draw!();
+      const drawing = draw!(hasNew);
+      hasNew = false;
+      const site = await drawing;
       now = stamp(site.files);
       files = site.files;
       if (problem) print('The problem is solved.');
@@ -171,6 +175,7 @@ export async function dev(
   server.watcher.on('all', (event, path) => {
     // A folder may be that of a source or of a language.
     if (event.endsWith('Dir') || isSettings(path)) stale = true;
+    hasNew ||= event === 'add';
     touched.set(path, undefined);
     change();
     // The watcher drops a second change of a file within 50 ms. So look once more when it is quiet.
@@ -218,7 +223,7 @@ export async function dev(
     await server.listen();
   } catch (reason) {
     await close();
-    throw reason;
+    cannotListen(reason, { port, host });
   }
   return { urls: urlsOf(server, settings?.base ?? '/'), close };
 }

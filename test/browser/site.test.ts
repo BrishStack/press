@@ -257,6 +257,20 @@ describe('a side list longer than the window', () => {
     }
   });
 
+  it('leaves the keys of the search as they are', async () => {
+    const page = await open(GUIDE, low);
+    await expect.poll(() => stop(page)).toBe('0');
+    const box = page.locator('.press-search');
+    for (const place of [list(page), list(page).locator('a.row').last()])
+      for (const key of ['/', 'Control+k']) {
+        await place.focus();
+        await page.keyboard.press(key);
+        await expect.poll(() => box.evaluate((el: HTMLDialogElement) => el.open), { message: key }).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect.poll(() => box.evaluate((el: HTMLDialogElement) => el.open)).toBe(false);
+      }
+  });
+
   it('is no stop once it fits, and none on a phone', async () => {
     const page = await open(GUIDE, low);
     await expect.poll(() => stop(page)).toBe('0');
@@ -325,6 +339,42 @@ describe('tabs', () => {
     expect(await page.locator('.tab-name').first().isVisible()).toBe(true);
     for (const part of ['header', '.side', 'aside', '.copy', '[role="tablist"]', '[rel="next"]'])
       expect(await page.locator(part).first().isVisible(), part).toBe(false);
+  });
+});
+
+describe('paper', () => {
+  it.each([GUIDE, 'start/live/'])('gets the light colours, whatever the screen has: %s', async (path) => {
+    /** Every colour that is seen now, also in the code and the examples. WebKit keeps old ones in what is hidden. */
+    const colours = (page: Page) =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('html, body, main, main *')]
+          .filter((el) => el.getClientRects().length)
+          .map((el) => {
+            const { color, backgroundColor, borderTopColor, borderBottomColor, colorScheme } = getComputedStyle(el);
+            return `${el.tagName} ${[color, backgroundColor, borderTopColor, borderBottomColor, colorScheme].join()}`;
+          }),
+      );
+    const still = { reducedMotion: 'reduce' as const };
+    const ready = async (page: Page) => {
+      if (path !== GUIDE) await page.locator('.run button').first().waitFor();
+      return page;
+    };
+    const light = await ready(await open(path, still));
+    await light.emulateMedia({ media: 'print' });
+    const right = await colours(light);
+    expect(new Set(right).size).toBeGreaterThan(10);
+    for (const chosen of [null, 'dark'])
+      for (const colorScheme of ['dark', 'light'] as const) {
+        const page = await open(path, { ...still, colorScheme }, (page) =>
+          page.addInitScript((name) => name && localStorage.setItem('press-theme', name), chosen),
+        );
+        await ready(page);
+        const isDark = (await colours(page)).every((each) => each.endsWith(',dark'));
+        expect(isDark).toBe(chosen === 'dark' || colorScheme === 'dark');
+        await page.emulateMedia({ media: 'print' });
+        await expect.poll(() => colours(page), { message: `${chosen} on ${colorScheme}` }).toEqual(right);
+        await page.context().close();
+      }
   });
 });
 

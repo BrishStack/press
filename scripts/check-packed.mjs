@@ -180,6 +180,33 @@ defineConfig({ titel: 'Shop' });`,
   await tryServer('dev', site, 'My guides', 'dev, with settings that fail late,');
   report('a failing part is told with its line', failed.stderr.includes('(press.config.ts:4)'), failed.stderr);
 
+  // Where a project reaches only the packages that it names itself, as with pnpm: the example of the guide, as written.
+  const strict = join(temp, 'strict');
+  mkdirSync(join(strict, 'docs'), { recursive: true });
+  writeFileSync(join(strict, 'docs/index.md'), '# Tea\n');
+  const guide = readFileSync(join(root, 'docs/settings.md'), 'utf8').split('\n## `parts`\n')[1];
+  writeFileSync(join(strict, 'press.config.ts'), /```ts press\.config\.ts\n([\s\S]*?)```\n/.exec(guide)[1]);
+  const packing = ['pack', '--json', '--ignore-scripts', '--pack-destination', strict, ...siblings];
+  const packs = Object.values(JSON.parse(execFileSync('npm', packing, { encoding: 'utf8' })));
+  // They are not on npm yet, so each comes from its file.
+  const overrides = Object.fromEntries(packs.map(({ name, filename }) => [name, `file:./${filename}`]));
+  const named = { '@brishstack/press': `file:${packed}`, '@brishstack/web': overrides['@brishstack/web'] };
+  const about = {
+    name: 'strict',
+    private: true,
+    type: 'module',
+    devDependencies: { ...named, vite: '^8.0.0' },
+    overrides,
+  };
+  writeFileSync(join(strict, 'package.json'), JSON.stringify(about));
+  const linked = ['install', '--install-strategy=linked', '--no-audit', '--no-fund'];
+  execFileSync('npm', linked, { cwd: strict, stdio: 'pipe' });
+  const reached = readdirSync(join(strict, 'node_modules/@brishstack')).join();
+  report('only the named packages are in reach', reached === 'press,web', reached);
+  const strictly = spawnSync('npx', ['bspress', 'build'], { cwd: strict, encoding: 'utf8', timeout: 60_000 });
+  const part = strictly.status === 0 ? readFileSync(join(strict, 'dist/index.html'), 'utf8') : '';
+  report('the part in the guide works there', /Tea 2 is here[\s\S]*<header/.test(part), strictly.stderr + part);
+
   // Every type is checked, also those of the package: it may need none of `markdown-it`, `shiki` or `vite`.
   for (const name of ['markdown-it', 'shiki', 'vite'])
     rmSync(join(app, 'node_modules', name), { recursive: true, force: true });

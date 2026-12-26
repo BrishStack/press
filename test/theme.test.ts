@@ -453,10 +453,20 @@ describe('the look', () => {
     const { read } = await make({ 'docs/a.md': '', 'theme.css': css }, { theme: 'theme.css' });
     const style = read('assets/press.css');
     const at = style.indexOf('--color-primary:#e0b0ff');
-    const media = style.lastIndexOf('@media (prefers-color-scheme: dark)', at);
+    const media = style.lastIndexOf('@media screen and (prefers-color-scheme: dark)', at);
     expect(media).toBeGreaterThan(-1);
     // Not for a reader who chose light.
     expect(style.slice(media, at)).toContain(':not(.light');
+  });
+
+  it('keeps every dark value from paper, also those of the user', async () => {
+    const css =
+      '@theme dark { --color-primary: #e0b0ff; }\n.dark { --own: 1 }\n@media (prefers-color-scheme:dark) { a { --own: 2 } }';
+    const { read } = await make({ 'docs/a.md': '', 'theme.css': css }, { theme: 'theme.css' });
+    const style = read('assets/press.css');
+    expect(style).toContain('@media screen{.dark { --own: 1 }}');
+    expect(style.replaceAll('@media screen{.dark', '')).not.toMatch(/\.dark\s*\{/);
+    expect(style).not.toMatch(/@media \(prefers-color-scheme/);
   });
 
   it.each([
