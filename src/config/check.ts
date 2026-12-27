@@ -117,6 +117,7 @@ const shape = object({
   nav: list(object({ text: words, to: target }, ['text', 'to'])),
   theme: text,
   icon: text,
+  script: text,
   codeTheme: object({ light: text, dark: text }, ['light', 'dark']),
   picture: object({ from: text, text: words }, ['from', 'text']),
   parts: object(Object.fromEntries(Object.keys(parts).map((name) => [name, part]))),

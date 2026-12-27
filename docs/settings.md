@@ -29,6 +29,7 @@ export default defineConfig({
 | `notice` | [a line above every page](#notice) | none |
 | `updated` | [when a guide was last changed](#updated) | not told |
 | `icon` | [the sign in the tab of the browser](#icon) | none |
+| `script` | [a script for every page](#script) | none |
 | `picture` | [the picture for other sites](#picture) | none |
 | `theme` | [colours, corners and fonts](#theme) | black and white |
 | `codeTheme` | [the colours of code](#codetheme) | those of GitHub |
@@ -202,6 +203,18 @@ export default defineConfig({ icon: './icon.svg' });
 ```
 
 The sign of the site in the tab of the browser: an SVG or PNG file, as seen from the settings file. An SVG can have its own colours for dark, with `@media (prefers-color-scheme: dark)` in a `<style>` in it.
+
+## `script`
+
+```ts
+import { defineConfig } from '@brishstack/press';
+
+export default defineConfig({ script: './site.js' });
+```
+
+A JavaScript file, as seen from the settings file, that runs on every page once the page is there. It is sent as it is, so write what browsers understand, in one file. Its address changes with its text, so nobody runs an old one. Keep it small, and let the page work without it.
+
+To style the site and to change its parts you need no script: see [`theme`](#theme) and [`parts`](#parts). For something that moves in one guide, use a [live example](writing.md#live-examples).
 
 ## `picture`
 

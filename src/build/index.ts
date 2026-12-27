@@ -17,7 +17,7 @@ import { createSite, firstPages } from '../pages/site.js';
 import { makeIndex } from '../search/make.js';
 import { type Texts, textsFor } from '../theme/texts.js';
 import type { View } from '../theme/view.js';
-import { drawBody, drawFrame, drawIcon, drawMoved, drawPage, LIVE, PLAIN, policyFor } from './document.js';
+import { drawBody, drawFrame, drawIcon, drawMoved, drawOwn, drawPage, LIVE, PLAIN, policyFor } from './document.js';
 import { drawScript } from './script.js';
 import { createShare } from './share.js';
 import { drawStyle, findClasses } from './style.js';
@@ -220,11 +220,19 @@ export async function createDrawing(
       return path;
     };
     const classes = new Set<string>();
-    const { icon } = settings;
-    const iconPath =
-      icon && `assets/icon-${createHash('sha256').update(icon.data).digest('hex').slice(0, 10)}.${icon.type}`;
-    const iconLine = iconPath ? [drawIcon(settings.base + iconPath)] : [];
-    if (icon && iconPath) files.set(iconPath, { text: icon.data });
+    /** The icon and the script of the site, by a name that follows what is in them. */
+    const own = (
+      [
+        ['icon', drawIcon],
+        ['site', drawOwn],
+      ] as const
+    ).flatMap(([name, line]) => {
+      const file = name === 'icon' ? settings.icon : settings.script;
+      if (!file) return [];
+      const path = `assets/${name}-${createHash('sha256').update(file.data).digest('hex').slice(0, 10)}.${file.type}`;
+      files.set(path, { text: file.data });
+      return line(settings.base + path);
+    });
     const add = (file: string, view: View, head: string[], isLive = false) => {
       const key = createHash('sha1').update(JSON.stringify(view)).digest('hex');
       let last = bodies.get(file);
@@ -238,7 +246,7 @@ export async function createDrawing(
       const { body } = last;
       for (const each of last.classes) classes.add(each);
       files.set(file, {
-        text: drawPage(view, settings.base, body, isLive, searchOf(view.language), [...iconLine, ...head]),
+        text: drawPage(view, settings.base, body, isLive, searchOf(view.language), [...own, ...head]),
       });
     };
 

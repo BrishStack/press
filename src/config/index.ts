@@ -32,23 +32,24 @@ export interface Settings {
   notice: Words | undefined;
   updated: boolean;
   nav: NavLink[];
-  icon: SiteIcon | undefined;
+  icon: SiteFile | undefined;
+  script: SiteFile | undefined;
   /** The file with the values of the theme. */
   theme: string | undefined;
   codeTheme: CodeThemes | undefined;
   /** What other sites show beside a link. */
   picture: SitePicture | undefined;
   parts: Parts;
-  /** The settings file, what it imports, the theme file, the icon and the picture. */
+  /** The settings file, what it imports, the theme file, the icon, the script and the picture. */
   files: string[];
 }
-export interface SiteIcon {
+export interface SiteFile {
   file: string;
   data: Uint8Array;
   /** The end of its name. */
   type: string;
 }
-export interface SitePicture extends SiteIcon, Size {
+export interface SitePicture extends SiteFile, Size {
   text: Words;
 }
 export interface SiteLanguage {
@@ -130,7 +131,7 @@ function named(part: Part, where: string, folder: string): Part {
   };
 }
 
-/** A picture that the settings name, or what is wrong with it. */
+/** A file that the settings name, or what is wrong with it. */
 function readFile(from: string, folder: string, type: string | undefined, isRight: boolean, what: string) {
   const file = resolve(folder, from);
   if (!type || !isRight) return ` must be ${what}`;
@@ -152,7 +153,7 @@ function readPicture({ from, text }: SharedPicture, folder: string): SitePicture
 }
 
 /** The icon of the site, or what is wrong with it. */
-function readIcon(from: string, folder: string): SiteIcon | string {
+function readIcon(from: string, folder: string): SiteFile | string {
   const type = pictureType(from);
   return readFile(from, folder, type, type === 'svg' || type === 'png', 'an SVG or PNG file');
 }
@@ -221,6 +222,18 @@ export async function readConfig(folder: string): Promise<Settings> {
   const icon = config.icon === undefined ? undefined : readIcon(config.icon, folder);
   if (typeof icon === 'string') fail(`${file}: "icon"${icon}`);
 
+  const script =
+    config.script === undefined
+      ? undefined
+      : readFile(
+          config.script,
+          folder,
+          'js',
+          config.script.endsWith('.js'),
+          'a JavaScript file, with a name that ends in ".js"',
+        );
+  if (typeof script === 'string') fail(`${file}: "script"${script}`);
+
   const own = Object.fromEntries(
     Object.entries(config.parts ?? {}).map(([name, part]) => [name, named(part, `${file}: "parts.${name}"`, folder)]),
   );
@@ -239,13 +252,14 @@ export async function readConfig(folder: string): Promise<Settings> {
     updated: config.updated ?? false,
     nav: config.nav ?? [],
     icon,
+    script,
     theme,
     codeTheme,
     picture,
     parts: { ...parts, ...own },
     files: [
       ...loaded.dependencies,
-      ...[theme, icon?.file, picture?.file].filter((each) => each !== undefined),
+      ...[theme, icon?.file, script?.file, picture?.file].filter((each) => each !== undefined),
       ...Object.values(code ?? {}).map((each) => resolve(folder, each)),
     ],
   };

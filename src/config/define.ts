@@ -75,6 +75,8 @@ export interface Config {
   theme?: string;
   /** The sign of the site in the tab of a browser: an SVG or PNG file, such as `./icon.svg`. */
   icon?: string;
+  /** A JavaScript file for every page, such as `./site.js`. It is sent as it is. */
+  script?: string;
   /** The colours of code. Default: those of GitHub. */
   codeTheme?: CodeTheme;
   /** What other sites show beside a link to a page. It needs `site`. */

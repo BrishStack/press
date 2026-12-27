@@ -61,6 +61,9 @@ const loads = (base: string, { style, script }: typeof PLAIN, search?: string) =
 export const drawIcon = (href: string): string =>
   `<link rel="icon" href="${quoted(href)}" type="image/${href.endsWith('.svg') ? 'svg+xml' : 'png'}">`;
 
+/** Loads the script of the site. */
+export const drawOwn = (href: string): string => `<script type="module" src="${quoted(href)}"></script>`;
+
 /** A whole page around its body. `head` is what it says to others. */
 export function drawPage(
   { site, title, description, language }: View,

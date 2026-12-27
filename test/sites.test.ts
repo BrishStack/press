@@ -116,6 +116,26 @@ describe('the icon of the site', () => {
   });
 });
 
+describe('a script of the site', () => {
+  it('is on every page, by a name that follows its text, and is looked at again', async () => {
+    const files = { 'docs/index.md': '# A', 'own.js': 'document.title;' };
+    const { root, read, assets } = await make(files, { script: './own.js', base: '/x' });
+    const name = nameOf('site', 'document.title;', 'js');
+    expect(read(`assets/${name}`)).toBe('document.title;');
+    expect(assets).toContain(name);
+    for (const page of ['index.html', '404.html'])
+      expect(read(page)).toContain(`<script type="module" src="/x/assets/${name}"></script>`);
+    expect((await readConfig(root)).files).toContain(join(root, 'own.js'));
+  });
+
+  it.each([
+    ['own.ts', '"script" must be a JavaScript file, with a name that ends in ".js"'],
+    ['no.js', '"script": there is no file "no.js"'],
+  ])('refuses %s', async (script, message) => {
+    await expect(make({ 'docs/index.md': '# A', 'own.ts': '' }, { script })).rejects.toThrow(message);
+  });
+});
+
 describe('around the page', () => {
   it('a line stands above the header, in the language of the page', async () => {
     const languages = { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } };
