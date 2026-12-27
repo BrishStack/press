@@ -209,9 +209,12 @@ describe('live examples', () => {
 
   it('have the classes that are in them in the style, and only theirs', async () => {
     const { read } = await make({
-      'docs/index.md': `# A\n\n${fence('export default () => <p class="rotate-12">Tea</p>;')}\n${fence('<p class="rotate-45" />', 'tsx')}`,
+      'docs/index.md': `# A\n\n${fence('export default () => <p class="rotate-12 [&_b]:rotate-3 [&>i]:rotate-6"><b>Tea</b></p>;')}\n${fence('<p class="rotate-45" />', 'tsx')}`,
     });
     expect(read('assets/live.css')).toContain('.rotate-12');
+    // The compiler writes these with `&amp;` and `&gt;`, as in HTML.
+    expect(read('assets/live.css')).toMatch(/rotate-3 b\s*\{/);
+    expect(read('assets/live.css')).toMatch(/rotate-6\s*>\s*i\s*\{/);
     expect(read('assets/live.css')).not.toContain('.rotate-45');
     expect(read('assets/press.css')).not.toContain('.rotate-12');
   });

@@ -28,6 +28,10 @@ export interface Bundle {
 
 const FOLDER = 'assets/live';
 const ENTRY = 'press-example:';
+const SIGNS: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"' };
+/** The compiler writes markup as HTML. A class such as `[&_svg]:size-6` is read as its author wrote it. */
+const asWritten = (code: string) => code.replace(/&(amp|lt|gt|quot);/g, (_, name: string) => SIGNS[name]!);
+
 /** In the sources of press it is TypeScript, in the package JavaScript. */
 const DRAW = fileURLToPath(new URL(`../browser/example${import.meta.url.slice(-3)}`, import.meta.url));
 
@@ -291,7 +295,7 @@ export async function bundle(settings: Settings, examples: Example[], known: Set
     result.files.set(each.fileName, { text: each.code });
     if (each.facadeModuleId?.startsWith(`\0${ENTRY}`))
       result.scripts.set(idOf(live[Number(each.facadeModuleId.slice(ENTRY.length + 1))]!), each.fileName);
-    for (const { code } of Object.values(each.modules)) if (code) scanText(code, result.classes);
+    for (const { code } of Object.values(each.modules)) if (code) scanText(asWritten(code), result.classes);
   }
   return result;
 
