@@ -27,6 +27,7 @@ export default defineConfig({
 | `moved` | [old addresses](#moved) | none |
 | `nav` | [the links at the top](#nav) | none |
 | `notice` | [a line above every page](#notice) | none |
+| `updated` | [when a guide was last changed](#updated) | not told |
 | `icon` | [the sign in the tab of the browser](#icon) | none |
 | `picture` | [the picture for other sites](#picture) | none |
 | `theme` | [colours, corners and fonts](#theme) | black and white |
@@ -90,6 +91,8 @@ export default defineConfig({
 ```
 
 The key is an address, and `pages` are the names of guides below it, without `.md`. `index` is the page of the folder itself. Guides you do not name come after the others, by name, and numbers count as numbers: `2-cups` comes before `10-water`. A folder of them is a group too, named after its `index.md`, or after the folder.
+
+In a list of more than 40 pages the groups are folded, all but the one of the page.
 
 ## `languages`
 
@@ -179,6 +182,16 @@ export default defineConfig({ notice: 'Version 2 is out.' });
 ```
 
 A line of plain text above the header of every page. It can be given [for each language](#languages). For a link in it, write a [`Header`](#parts) of your own. Such a `Header` must draw the line itself: it is `view.notice`.
+
+## `updated`
+
+```ts
+import { defineConfig } from '@brishstack/press';
+
+export default defineConfig({ updated: true });
+```
+
+Tells below each guide on which day it was last changed. The day is that of its last commit in git, so a guide that was never committed has none. The build needs the whole history of the repository: many build servers fetch only the newest commit, and then no day is told. In GitHub Actions, give `actions/checkout` the option `fetch-depth: 0`.
 
 ## `icon`
 

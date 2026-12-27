@@ -1,10 +1,61 @@
 import { For, type Renderable, Show } from '@brishstack/js';
+import { chevronDown } from '@brishstack/icons/set';
+import { Icon } from './icon.js';
 import { Name } from './name.js';
 import type { PageLink, View } from './view.js';
 
+const Headings = (props: { view: View; row: string }): Renderable => (
+  <ul>
+    <For each={sectionsOf(props.view)}>
+      {(heading) => (
+        <li class={heading.level === 3 ? 'ps-3' : undefined}>
+          <a class={props.row} href={`#${encodeURIComponent(heading.id)}`}>
+            <Name
+              text={heading.text}
+              language={props.view.textLanguage === props.view.language ? undefined : props.view.textLanguage}
+            />
+          </a>
+        </li>
+      )}
+    </For>
+  </ul>
+);
+const sectionsOf = ({ headings }: View) => headings.filter(({ level }) => level === 2 || level === 3);
+
+/** The headings of the page as a menu, beside that of the pages on a phone. */
+export const Contents = (view: View): Renderable => (
+  <Show when={sectionsOf(view).length > 0}>
+    <nav class="contents-menu lg:hidden print:hidden" aria-label={view.texts.onThisPage}>
+      <details class="menu">
+        <summary class="flex min-h-11 items-center gap-1.5 px-4.5 py-2 text-[.9375rem] text-quiet">
+          {view.texts.onThisPage}
+          <Icon of={chevronDown} />
+        </summary>
+        <div class="px-4.5 pt-2 pb-6 text-[.9375rem]">
+          <Headings view={view} row="row" />
+        </div>
+      </details>
+    </nav>
+  </Show>
+);
+
+/** When the guide was last changed. */
+export const Updated = (view: View): Renderable => (
+  <Show when={view.updated}>
+    {(day) => (
+      <p class="mt-9 text-sm text-quiet">
+        {view.texts.updated}:{' '}
+        <time datetime={day()}>
+          {new Date(day()).toLocaleDateString(view.language, { dateStyle: 'long', timeZone: 'UTC' })}
+        </time>
+      </p>
+    )}
+  </Show>
+);
+
 /** The headings of the page, and where to change it. */
 export const OnThisPage = (view: View): Renderable => {
-  const headings = view.headings.filter(({ level }) => level === 2 || level === 3);
+  const headings = sectionsOf(view);
   return (
     <Show when={headings.length > 0 || view.edit || view.markdown}>
       <aside class="text-sm lg:col-start-2 xl:col-start-3 print:hidden">
@@ -12,20 +63,7 @@ export const OnThisPage = (view: View): Renderable => {
           <Show when={headings.length > 0}>
             <nav class="contents-list hidden xl:block" aria-label={view.texts.onThisPage}>
               <p class="mb-1.5 font-semibold">{view.texts.onThisPage}</p>
-              <ul>
-                <For each={headings}>
-                  {(heading) => (
-                    <li class={heading.level === 3 ? 'ps-3' : undefined}>
-                      <a class="nav block py-1" href={`#${encodeURIComponent(heading.id)}`}>
-                        <Name
-                          text={heading.text}
-                          language={view.textLanguage === view.language ? undefined : view.textLanguage}
-                        />
-                      </a>
-                    </li>
-                  )}
-                </For>
-              </ul>
+              <Headings view={view} row="nav block py-1" />
               <hr class="my-4 border-line" />
             </nav>
           </Show>

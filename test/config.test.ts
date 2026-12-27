@@ -28,6 +28,7 @@ describe('settings', () => {
       side: {},
       languages: [{ code: 'en', name: 'English', from: undefined, texts: english }],
       moved: {},
+      updated: false,
       nav: [],
       theme: undefined,
       picture: undefined,

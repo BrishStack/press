@@ -58,6 +58,7 @@ beforeAll(async () => {
     'docs/index.md': HOME,
     'docs/water.md': `# Water\n\nHot.\n\n${TABS('npm', 'pnpm')}\n${'Text.\n\n'.repeat(40)}${TABS('pnpm', 'yarn', 'npm')}\nOr:\n\n${TABS('a', 'b')}`,
     'docs/long.md': `# Long\n\n${['One', 'Two', 'Three'].map((each) => `## ${each}\n\n${'Text.\n\n'.repeat(40)}`).join('')}`,
+    ...Object.fromEntries(Array.from({ length: 40 }, (_, at) => [`docs/many/${at}.md`, `# Page ${at}`])),
     'docs/cups.md': `# Cups\n\n${TABS('npm', 'yarn', 'pnpm')}\nOr:\n\n${TABS('a', 'b')}`,
   });
   const { policy } = await build(root, temp);
@@ -87,6 +88,15 @@ async function open(path: string, options: BrowserContextOptions = {}, prepare?:
   if (prepare) await page.addInitScript(prepare);
   await page.goto(new URL(path, site.url).href);
   return page;
+}
+
+async function accessible(page: Page) {
+  await page.evaluate(axe.source);
+  const wrong = await page.evaluate(async () => {
+    const run = (globalThis as unknown as { axe: typeof axe }).axe.run;
+    return (await run(document)).violations.map(({ id, nodes }) => `${id}: ${nodes[0]!.html}`);
+  });
+  expect(wrong).toEqual([]);
 }
 
 describe('a first page', () => {
@@ -188,4 +198,72 @@ it('marks the heading a link leads to, also below a high header', async () => {
   await expect.poll(top).toBeGreaterThanOrEqual(200);
   const current = page.locator('.contents-list [aria-current="true"]');
   await expect.poll(() => current.textContent()).toBe('Two');
+});
+
+describe('a side list with many pages', () => {
+  const group = (page: Page) => page.locator('.side .fold');
+
+  it('folds a group, and opens it by key', async () => {
+    const page = await open('long/');
+    const link = group(page).getByRole('link', { name: 'Page 7', exact: true });
+    expect(await link.isVisible()).toBe(false);
+    await accessible(page);
+    await group(page).locator('summary').press('Enter');
+    await link.waitFor({ state: 'visible' });
+    // It is no menu: a press elsewhere leaves it open.
+    await page.locator('h1').click();
+    expect(await link.isVisible()).toBe(true);
+    await accessible(page);
+  });
+
+  it('shows the page itself', async () => {
+    const page = await open('many/39/');
+    const below = () =>
+      page.locator('.side [aria-current="page"]').evaluate((row) => {
+        const list = row.closest('.menu')!.getBoundingClientRect();
+        return row.getBoundingClientRect().bottom - list.bottom;
+      });
+    await expect.poll(below).toBeLessThanOrEqual(0);
+  });
+});
+
+describe('on a phone', () => {
+  const phone = { viewport: { width: 320, height: 640 } };
+
+  it('both menus stay in one line, and open below it', async () => {
+    const page = await open('long/', phone);
+    const [pages, sections] = [page.locator('.side .menu > summary'), page.locator('.contents-menu summary')];
+    const tops = async () => [(await pages.boundingBox())!.y, (await sections.boundingBox())!.y];
+    const [first, second] = await tops();
+    expect(first).toBe(second);
+    await page.evaluate(() => scrollTo(0, 900));
+    await expect.poll(tops).toEqual([0, 0]);
+    await sections.click();
+    await accessible(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+    await page.locator('.contents-menu').getByRole('link', { name: 'Three' }).click();
+    // The menu closes, and the heading stands below the line.
+    await expect.poll(() => page.locator('.contents-menu a').first().isVisible()).toBe(false);
+    const top = () => page.locator('#three').evaluate((el) => el.getBoundingClientRect().top);
+    await expect.poll(top).toBeLessThan(200);
+    expect(await top()).toBeGreaterThan(44);
+  });
+
+  it('a long menu can be read to its end', async () => {
+    const page = await open('many/39/', phone);
+    await page.locator('.side .menu > summary').click();
+    const box = page.locator('.side .menu > div');
+    expect((await box.boundingBox())!.height).toBeLessThan(640);
+    // As the Tab key does. The page itself moves too, when the menu starts below the header.
+    await page.locator('.side a.row').last().focus();
+    await expect
+      .poll(() =>
+        page
+          .locator('.side a.row')
+          .last()
+          .evaluate((row) => row.getBoundingClientRect().bottom),
+      )
+      .toBeLessThanOrEqual(640);
+    expect(await page.locator('.contents-menu').count()).toBe(0);
+  });
 });

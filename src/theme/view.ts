@@ -58,6 +58,8 @@ export interface View {
   groups: PageGroup[];
   before: PageLink | undefined;
   next: PageLink | undefined;
+  /** The day the guide was last changed, such as `2026-03-04`. Only with `updated` in the settings. */
+  updated: string | undefined;
   /** Where the guide can be edited. */
   edit: string | undefined;
   /** The address of the guide as Markdown. */

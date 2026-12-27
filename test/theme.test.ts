@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compile } from '@brishstack/css';
 import { createComponent } from '@brishstack/js';
@@ -34,6 +35,78 @@ const links = (html: string) =>
     const [, current] = / aria-current="([^"]*)"/.exec(attributes) ?? [];
     return [text.replace(/<[^>]*>/g, ''), href, ...(current ? [current] : [])].join(' ');
   });
+
+describe('a long side list', () => {
+  const files = Object.fromEntries(
+    ['cups', 'pots'].flatMap((name) =>
+      Array.from({ length: 21 }, (_, at) => [`docs/${name}/${at}.md`, `# ${name} ${at}`]),
+    ),
+  );
+  const folds = (html: string) => [...side(html).matchAll(/<details class="fold"( open)?/g)].map(([, open]) => !!open);
+
+  it('folds its groups, but for the one of the page', async () => {
+    const { read } = await make({ 'docs/index.md': '# Tea', ...files });
+    expect(folds(read('pots/3/index.html'))).toEqual([false, true]);
+    expect(folds(read('index.html'))).toEqual([false, false]);
+    // A page that stands in no group is always in sight.
+    expect(links(side(read('pots/3/index.html')))).toHaveLength(43);
+    expect(side(read('pots/3/index.html'))).toMatch(/<summary[^>]*>[^<]*<span>Cups<\/span>/);
+  });
+
+  it('stays open with 40 pages or less', async () => {
+    const { read } = await make(Object.fromEntries(Object.entries(files).slice(2)));
+    expect(side(read('pots/3/index.html'))).not.toContain('class="fold"');
+  });
+});
+
+describe('the list of sections on a phone', () => {
+  it('stands before the text, when there are sections', async () => {
+    const { read } = await make({ 'docs/a.md': '# A\n\n## One & two\n\n### Three', 'docs/b.md': '# B' });
+    const html = read('a/index.html');
+    expect(links(part(html, '<nav class="contents-menu', 'nav'))).toEqual(['One &amp; two #one--two', 'Three #three']);
+    expect(html.indexOf('contents-menu')).toBeLessThan(html.indexOf('<main'));
+    expect(read('b/index.html')).not.toContain('contents-menu');
+  });
+});
+
+describe('when a guide was changed', () => {
+  const git = (root: string, date: string, ...args: string[]) =>
+    execFileSync('git', ['-c', 'user.name=A', '-c', 'user.email=a@b.c', '-c', 'commit.gpgsign=false', ...args], {
+      cwd: root,
+      env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date },
+      stdio: 'pipe',
+    });
+  const config: Config = {
+    updated: true,
+    languages: { en: { name: 'English' }, bn: { name: 'বাংলা', from: 'bn' } },
+  };
+
+  it('is told from git, in the words of the language', async () => {
+    const root = folder({
+      ...{ 'press.config.js': settings(config), 'docs/a.md': '# A', 'docs/b.md': '# B' },
+      ...{ 'docs/bn/a.md': '# ক', 'docs/চা.md': '# চা' },
+    });
+    git(root, '2026-01-02T12:00:00Z', 'init', '-q');
+    git(root, '2026-01-02T12:00:00Z', 'add', 'docs');
+    git(root, '2026-01-02T12:00:00Z', 'commit', '-qm', 'one');
+    writeFileSync(join(root, 'docs/a.md'), '# A\n\nMore.');
+    git(root, '2026-03-04T12:00:00Z', 'commit', '-qam', 'two');
+    writeFileSync(join(root, 'docs/new.md'), '# New');
+    await build(root);
+    const read = (path: string) => readFileSync(join(root, 'dist', path, 'index.html'), 'utf8');
+    expect(read('a')).toContain('Last updated: <time datetime="2026-03-04">March 4, 2026</time>');
+    expect(read('b')).toContain('<time datetime="2026-01-02">');
+    expect(read('চা')).toContain('<time datetime="2026-01-02">');
+    expect(read('bn/a')).toMatch(/সর্বশেষ পরিবর্তন: <time datetime="2026-01-02">২ জানুয়ারি/);
+    expect(read('new')).not.toContain('<time');
+  });
+
+  it('is not told outside of git, nor unless it is asked for', async () => {
+    const { read } = await make({ 'docs/a.md': '# A' }, { updated: true });
+    expect(read('a/index.html')).not.toContain('<time');
+    expect((await make({ 'docs/a.md': '# A' })).read('a/index.html')).not.toContain('Last updated');
+  });
+});
 
 describe('the side list', () => {
   const files = {

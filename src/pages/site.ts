@@ -3,6 +3,7 @@ import { decode, toAddress } from '../address.js';
 import type { NavLink, SideGroup, Words } from '../config/define.js';
 import type { Settings, SiteLanguage } from '../config/index.js';
 import type { PageGroup, PageLink, View } from '../theme/view.js';
+import { commitDays } from './dates.js';
 import { fromName, type Page } from './find.js';
 
 /** A name in one language, or in the first one it is given in. */
@@ -23,6 +24,8 @@ export function createSite(settings: Settings, pages: Page[]) {
   const firsts = firstPages(settings, pages);
   const main = languages[0]!;
   const homeOf = new Map([...firsts].map(([path, { code }]) => [code, path]));
+
+  const days = new Map(settings.updated ? settings.sources.flatMap(({ from }) => [...commitDays(from)]) : []);
 
   /** The guides at one address in one language, also of several sources: what the side list shows. */
   const sections = new Map<string, Page[]>();
@@ -124,6 +127,7 @@ export function createSite(settings: Settings, pages: Page[]) {
       groups: [],
       before: undefined,
       next: undefined,
+      updated: undefined,
       edit: undefined,
       markdown: undefined,
       parts,
@@ -154,6 +158,7 @@ export function createSite(settings: Settings, pages: Page[]) {
       })),
       before: at > 0 ? toLink(order[at - 1]!) : undefined,
       next: at + 1 < order.length ? toLink(order[at + 1]!) : undefined,
+      updated: days.get(file),
       edit: source.edit?.replaceAll(':path', () => path),
       markdown: `${inSite((page.original ?? page).path)}index.md`,
     };

@@ -30,6 +30,7 @@ export interface Settings {
   languages: SiteLanguage[];
   moved: Record<string, string>;
   notice: Words | undefined;
+  updated: boolean;
   nav: NavLink[];
   icon: SiteIcon | undefined;
   /** The file with the values of the theme. */
@@ -235,6 +236,7 @@ export async function readConfig(folder: string): Promise<Settings> {
     languages,
     moved: config.moved ?? {},
     notice: config.notice,
+    updated: config.updated ?? false,
     nav: config.nav ?? [],
     icon,
     theme,

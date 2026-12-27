@@ -67,6 +67,8 @@ export interface Config {
   moved?: Record<string, string>;
   /** A line above the header of every page, such as `Version 2 is out`. */
   notice?: Words;
+  /** Tells below each guide when it was last changed, as git knows it. Default: `false`. */
+  updated?: boolean;
   /** The links at the top of every page. */
   nav?: NavLink[];
   /** A CSS file that changes the values of the theme, such as `./theme.css`. */

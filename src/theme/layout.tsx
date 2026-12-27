@@ -1,5 +1,6 @@
 import { type Renderable, Show } from '@brishstack/js';
 import { close, copy, search } from '@brishstack/icons/set';
+import { Contents, Updated } from './guide.js';
 import { Guide } from './home.js';
 import { Icon } from './icon.js';
 import { writingOf } from './texts.js';
@@ -78,7 +79,12 @@ export const Layout = (view: View): Renderable => {
             : 'mx-auto max-w-352'
         }
       >
-        <Side {...view} />
+        <div class="press-bar">
+          <Side {...view} />
+          <Show when={guide}>
+            <Contents {...view} />
+          </Show>
+        </div>
         <main id={TEXT} tabindex="-1" class="min-w-0 px-4.5 pt-5.5 pb-8 outline-none lg:px-0 lg:pt-8 lg:pb-12">
           <Show when={isOther}>
             <div class="guide">
@@ -89,6 +95,7 @@ export const Layout = (view: View): Renderable => {
           </Show>
           <Show when={guide}>
             <Guide {...view} />
+            <Updated {...view} />
             <Pager {...view} />
           </Show>
           <Show when={view.kind === 'home'}>

@@ -102,14 +102,24 @@
       overflow-wrap: anywhere;
     }
 
-    .menu > summary {
+    :is(.menu, .fold) > summary {
       cursor: pointer;
       list-style: none;
     }
-    .menu > summary::-webkit-details-marker {
+    :is(.menu, .fold) > summary::-webkit-details-marker {
       display: none;
     }
-    .menu[open] > summary svg {
+    .fold > summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--color-ink);
+      font-weight: 600;
+    }
+    .fold[open] {
+      padding-bottom: 0.75rem;
+    }
+    :is(.menu, .fold)[open] > summary svg {
       rotate: 180deg;
     }
 
@@ -694,7 +704,46 @@
       display: none;
     }
   }
+  /* Two menus in one line, which stays: the pages, and what is on this one. */
+  @media (width < 64rem) {
+    :root {
+      scroll-padding-top: calc(var(--press-top) + 3.75rem);
+    }
+    .press-bar {
+      position: sticky;
+      top: var(--press-top);
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      background: var(--color-canvas);
+      border-bottom: 1px solid var(--color-line);
+    }
+    .press-bar .side {
+      min-width: 0;
+    }
+    .press-bar .menu > summary > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .contents-menu {
+      flex: none;
+      margin-inline-start: auto;
+    }
+    .press-bar .menu > div {
+      position: absolute;
+      inset-inline: 0;
+      top: 100%;
+      max-height: calc(100dvh - var(--press-top) - 2.75rem);
+      overflow-y: auto;
+      background: var(--color-canvas);
+      border-block: 1px solid var(--color-line);
+    }
+  }
   @media (width >= 64rem) {
+    .press-bar {
+      display: contents;
+    }
     .guide.home {
       padding: 1.75rem 4.5rem 1rem;
     }
@@ -704,10 +753,10 @@
     }
     /* The side list is open beside the text, whatever its menu says. Where a browser cannot do that, the menu stays. */
     @supports selector(::details-content) {
-      .side summary {
+      .side .menu > summary {
         display: none;
       }
-      .side details::details-content {
+      .side .menu::details-content {
         content-visibility: visible;
         display: block;
         height: auto;

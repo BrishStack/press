@@ -12,6 +12,8 @@ export const english = {
   next: 'Next',
   /** The name of the two links to the pages around this one. */
   around: 'Before and next',
+  /** Stands before the day a guide was last changed. */
+  updated: 'Last updated',
   edit: 'Edit this page',
   /** Copies the guide as Markdown. */
   copyPage: 'Copy page',
@@ -80,6 +82,7 @@ const bangla: Texts = {
   before: 'আগের পাতা',
   next: 'পরের পাতা',
   around: 'আগের ও পরের পাতা',
+  updated: 'সর্বশেষ পরিবর্তন',
   edit: 'এই পাতা সম্পাদনা করুন',
   copyPage: 'পাতাটি কপি করুন',
   language: 'ভাষা',

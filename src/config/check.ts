@@ -93,6 +93,10 @@ const language: Check = (code, name) => {
 
 const texts = object(Object.fromEntries(Object.keys(english).map((name) => [name, text])));
 
+const flag: Check = (value, name) => {
+  if (typeof value !== 'boolean') wrong(name, 'must be true or false');
+};
+
 const words: Check = (value, name) => {
   if (typeof value === 'string') return;
   if (typeof value !== 'object') wrong(name, 'must be a text, or one for each language');
@@ -109,6 +113,7 @@ const shape = object({
   languages: record(language, object({ name: text, from: text, texts }, ['name'])),
   moved: record(address, target),
   notice: words,
+  updated: flag,
   nav: list(object({ text: words, to: target }, ['text', 'to'])),
   theme: text,
   icon: text,

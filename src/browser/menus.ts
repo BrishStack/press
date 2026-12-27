@@ -14,13 +14,15 @@ export function menus(): void {
     }
   });
   addEventListener('click', ({ target }) => {
-    for (const menu of open()) if (!menu.contains(target as Node)) menu.open = false;
+    // A link to a section leads below the menu it is in.
+    const leads = (target as Element).closest('a[href^="#"]');
+    for (const menu of open()) if (leads || !menu.contains(target as Node)) menu.open = false;
   });
   addEventListener('hashchange', follow);
   follow();
   // The page itself in a long side list.
   const current = document.querySelector<HTMLElement>('.side [aria-current="page"].row');
-  const side = current?.closest('details');
+  const side = current?.closest<HTMLElement>('.menu');
   if (side && side.scrollHeight > side.clientHeight)
     side.scrollTop = current!.getBoundingClientRect().top - side.getBoundingClientRect().top - side.clientHeight / 2;
 }
