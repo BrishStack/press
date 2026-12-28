@@ -273,7 +273,7 @@ describe('a link to a page on another site', () => {
     const bad = '"></title></script><img src=x>';
     const { read } = await make({ 'docs/a.md': `---\ntitle: '${bad}'\ndescription: '${bad}'\n---` }, { title: bad });
     expect(head(read('a/index.html'))).not.toContain('<img');
-    expect(head(read('a/index.html')).match(/<\/script>/g)).toHaveLength(3);
+    expect(head(read('a/index.html')).match(/<\/script>/g)).toHaveLength(4);
     expect(told(read('a/index.html')).at(-1)).toBe('<meta name="twitter:card" content="summary">');
     expect(read('a/index.html')).not.toContain('og:image');
   });
@@ -443,5 +443,83 @@ describe('llms.txt', () => {
       },
     );
     expect(two.read('llms.txt').match(/^#.*/gm)).toEqual(['# Tea', '## One a', '## Bee', '## Pages']);
+  });
+});
+
+describe('structured data (JSON-LD)', () => {
+  const ld = (html: string) => {
+    const match = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(head(html));
+    return match ? JSON.parse(match[1]!) : undefined;
+  };
+
+  it('emits WebSite on home and TechArticle on guides', async () => {
+    const { read } = await make(
+      {
+        'docs/index.md': '---\nhome: true\n---\n# Tea\n\nAll about tea.',
+        'docs/water.md': '# Hot water\n\nHow hot.',
+        'docs/bn/index.md': '---\nhome: true\n---\n# চা\n\nচা সম্পর্কে।',
+      },
+      { site, title: 'Tea Docs', languages },
+    );
+    expect(ld(read('index.html'))).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'Tea Docs',
+      description: 'All about tea.',
+      url: `${site}/`,
+      inLanguage: 'en',
+    });
+    expect(ld(read('water/index.html'))).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'TechArticle',
+      headline: 'Hot water',
+      description: 'How hot.',
+      url: `${site}/water/`,
+      inLanguage: 'en',
+      isPartOf: { '@type': 'WebSite', name: 'Tea Docs', url: `${site}/` },
+    });
+    // Untranslated fallback points to the canonical original.
+    expect(ld(read('bn/water/index.html'))).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'TechArticle',
+      headline: 'Hot water',
+      description: 'How hot.',
+      url: `${site}/water/`,
+      inLanguage: 'en',
+      isPartOf: { '@type': 'WebSite', name: 'Tea Docs', url: `${site}/` },
+    });
+    expect(ld(read('404.html'))).toBeUndefined();
+  });
+
+  it('escapes closing script tags safely and works without site URL', async () => {
+    const bad = 'Tea </script><script>alert(1)</script>';
+    const { read } = await make({ 'docs/a.md': `---\ntitle: '${bad}'\ndescription: '${bad}'\n---` });
+    const raw = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(head(read('a/index.html')))![1]!;
+    expect(raw).not.toContain('</script>');
+    expect(JSON.parse(raw)).toEqual({
+      '@context': 'https://schema.org',
+      '@type': 'TechArticle',
+      headline: bad,
+      description: bad,
+      inLanguage: 'en',
+    });
+  });
+
+  it('includes dateModified when updated is provided', () => {
+    const about = { base: '/', site, languages: [{ code: 'en' }], title: 'Tea' } as unknown as Settings;
+    const share = createShare(about, []);
+    const lines = share.head(
+      {
+        kind: 'guide',
+        title: 'Water',
+        description: '',
+        textLanguage: 'en',
+        updated: '2026-04-01',
+      } as unknown as Parameters<typeof share.head>[0],
+      '/water/',
+    );
+    const jsonLine = lines.find((line) => line.startsWith('<script type="application/ld+json">'))!;
+    const parsed = JSON.parse(jsonLine.replace(/^<script type="application\/ld\+json">|<\/script>$/g, ''));
+    expect(parsed.dateModified).toBe('2026-04-01');
   });
 });

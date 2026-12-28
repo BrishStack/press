@@ -515,3 +515,34 @@ describe('a theme for code of your own', () => {
     expect(usual.lines('// green', 'js')[0]![0]!.name).toBe('k-59636e-9198a1');
   });
 });
+
+describe('markdown hook', () => {
+  it('configures a separate markdown-it instance and leaves the default unchanged', async () => {
+    const colours = await createColours();
+    const calls = { count: 0 };
+    const plugin = (md: Parameters<NonNullable<Parameters<typeof render>[1]['markdown']>>[0]) => {
+      calls.count++;
+      md.core.ruler.push(
+        'mark-tea',
+        (state: { tokens: { children?: { type: string; content: string }[] | null }[] }) => {
+          for (const token of state.tokens)
+            for (const child of token.children ?? [])
+              if (child.type === 'text') child.content = child.content.replaceAll('tea', 'matcha');
+        },
+      );
+    };
+    const options = {
+      colours,
+      texts: textsFor('en'),
+      link: (href: string) => ({ href }),
+      picture: (href: string) => ({ href }),
+      example: () => ({ src: '', checked: '' }),
+      problem: () => {},
+    };
+    expect((await render('Drink tea.', { ...options, markdown: plugin })).html).toBe('<p>Drink matcha.</p>\n');
+    expect((await render('More tea.', { ...options, markdown: plugin })).html).toBe('<p>More matcha.</p>\n');
+    expect(calls.count).toBe(1);
+    expect(read('Drink tea.', plugin).description).toBe('Drink matcha.');
+    expect((await render('Drink tea.', options)).html).toBe('<p>Drink tea.</p>\n');
+  });
+});

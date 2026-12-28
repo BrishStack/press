@@ -64,6 +64,9 @@ export const drawIcon = (href: string): string =>
 /** Loads the script of the site. */
 export const drawOwn = (href: string): string => `<script type="module" src="${quoted(href)}"></script>`;
 
+/** Loads the opt-in soft-navigation script. */
+export const drawSoft = (href: string): string => `<script type="module" src="${quoted(href)}" data-soft-nav></script>`;
+
 /** A whole page around its body. `head` is what it says to others. */
 export function drawPage(
   { site, title, description, language }: View,

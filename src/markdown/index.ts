@@ -1,4 +1,5 @@
 import markdownIt, { type Token } from 'markdown-it';
+import type { MarkdownHook } from '../config/define.js';
 import { type Block, type CodeInfo, drawCode, readInfo, type Shown } from './code.js';
 import type { Texts } from '../theme/texts.js';
 import type { Colours } from './colours.js';
@@ -35,19 +36,43 @@ export interface RenderOptions {
   /** What the live example at this line became. */
   example: (line: number) => Shown;
   problem: (line: number, message: string) => void;
+  /** Configures the `markdown-it` instance used to render the guide. */
+  markdown?: MarkdownHook | undefined;
 }
 
-const md = markdownIt({ html: false, linkify: true }).use(footnotes).use(github).use(comments).use(tables).use(lines);
-// Only whole addresses in a text become links. `x.com` stays a text.
-md.linkify.set({ fuzzyLink: false, fuzzyEmail: false, fuzzyIP: false });
-for (const other of ['ftp:', '//', 'mailto:']) md.linkify.add(other, null);
-// Every link becomes a token, and `render` asks for the address of each. So a refused one can be told with its line.
-md.validateLink = () => true;
+function createMarkdown(setup?: MarkdownHook) {
+  const instance = markdownIt({ html: false, linkify: true })
+    .use(footnotes)
+    .use(github)
+    .use(comments)
+    .use(tables)
+    .use(lines);
+  // Only whole addresses in a text become links. `x.com` stays a text.
+  instance.linkify.set({ fuzzyLink: false, fuzzyEmail: false, fuzzyIP: false });
+  for (const other of ['ftp:', '//', 'mailto:']) instance.linkify.add(other, null);
+  // Every link becomes a token, and `render` asks for the address of each. So a refused one can be told with its line.
+  instance.validateLink = () => true;
+  if (setup) setup(instance);
+  return instance;
+}
+
+const defaultMd = createMarkdown();
+const configured = new WeakMap<MarkdownHook, ReturnType<typeof markdownIt>>();
+
+function getMarkdown(setup?: MarkdownHook) {
+  if (!setup) return defaultMd;
+  let instance = configured.get(setup);
+  if (!instance) {
+    instance = createMarkdown(setup);
+    configured.set(setup, instance);
+  }
+  return instance;
+}
 
 /** A line of a guide, and what there is to say about it. */
 export type Told = [line: number, message: string];
 
-function parse(source: string) {
+function parse(source: string, md: ReturnType<typeof markdownIt> = defaultMd) {
   const front = readFront(source);
   const tokens = placeFootnotes(md.parse(front.body, {}));
   const slug = createSlugger();
@@ -92,7 +117,10 @@ function parse(source: string) {
 }
 
 /** What a guide says about itself. */
-export function read(source: string): {
+export function read(
+  source: string,
+  markdown?: MarkdownHook,
+): {
   title: string | undefined;
   description: string;
   headings: Heading[];
@@ -103,7 +131,7 @@ export function read(source: string): {
   /** What only `bspress check` tells: the page can be made as it is. */
   advice: Told[];
 } {
-  const { front, tokens, headings, blocks, advice } = parse(source);
+  const { front, tokens, headings, blocks, advice } = parse(source, getMarkdown(markdown));
   const title = front.title ?? headings.find(({ level }) => level === 1)?.text;
   let { description = '' } = front;
   for (let at = 0; !description && at < tokens.length; at++)
@@ -140,9 +168,8 @@ function resolve(tokens: Token[], { link, picture }: RenderOptions): void {
  * Puts code blocks with a `tab` that stand one after another in one box, under a row of tabs. The row shows only where
  * a script can use it: without one, all blocks stand below each other with their names.
  */
-function groupTabs(tokens: Token[], texts: Texts): Token[] {
+function groupTabs(tokens: Token[], texts: Texts, escapeHtml: (text: string) => string): Token[] {
   const tabOf = (token: Token | undefined) => (token?.meta?.code as CodeInfo | undefined)?.tab;
-  const { escapeHtml } = md.utils;
   const result: Token[] = [];
   let group = 0;
   for (let at = 0; at < tokens.length; at++) {
@@ -217,7 +244,8 @@ function groupSections(tokens: Token[]): Token[] {
 
 /** A guide as HTML, and as Markdown with only what that shows. */
 export async function render(source: string, options: RenderOptions): Promise<{ html: string; markdown: string }> {
-  const { front, tokens, blocks, wrong } = parse(source);
+  const md = getMarkdown(options.markdown);
+  const { front, tokens, blocks, wrong } = parse(source, md);
   const { colours, texts, example, problem } = options;
   for (const [line, message] of wrong) problem(line, message);
   resolve(tokens, options);
@@ -242,6 +270,6 @@ export async function render(source: string, options: RenderOptions): Promise<{ 
   const renderer = Object.assign(Object.create(md.renderer) as typeof md.renderer, {
     rules: { ...md.renderer.rules, fence: draw, code_block: draw },
   });
-  const all = groupTabs(tokens, texts);
+  const all = groupTabs(tokens, texts, md.utils.escapeHtml);
   return { markdown, html: renderer.render(front.home ? groupSections(all) : all, md.options, { texts }) };
 }

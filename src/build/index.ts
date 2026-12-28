@@ -17,7 +17,18 @@ import { createSite, firstPages } from '../pages/site.js';
 import { makeIndex } from '../search/make.js';
 import { type Texts, textsFor } from '../theme/texts.js';
 import type { View } from '../theme/view.js';
-import { drawBody, drawFrame, drawIcon, drawMoved, drawOwn, drawPage, LIVE, PLAIN, policyFor } from './document.js';
+import {
+  drawBody,
+  drawFrame,
+  drawIcon,
+  drawMoved,
+  drawOwn,
+  drawPage,
+  drawSoft,
+  LIVE,
+  PLAIN,
+  policyFor,
+} from './document.js';
 import { drawScript } from './script.js';
 import { createShare } from './share.js';
 import { drawStyle, findClasses } from './style.js';
@@ -233,6 +244,7 @@ export async function createDrawing(
       files.set(path, { text: file.data });
       return line(settings.base + path);
     });
+    const soft = settings.softNav ? [drawSoft(`${settings.base}assets/soft.js`)] : [];
     const add = (file: string, view: View, head: string[], isLive = false) => {
       const key = createHash('sha1').update(JSON.stringify(view)).digest('hex');
       let last = bodies.get(file);
@@ -246,7 +258,7 @@ export async function createDrawing(
       const { body } = last;
       for (const each of last.classes) classes.add(each);
       files.set(file, {
-        text: drawPage(view, settings.base, body, isLive, searchOf(view.language), [...own, ...head]),
+        text: drawPage(view, settings.base, body, isLive, searchOf(view.language), [...own, ...soft, ...head]),
       });
     };
 
@@ -277,28 +289,52 @@ export async function createDrawing(
         asked.push({ kind: 'example', about: String(line), answer: JSON.stringify(answer) });
         return answer as Shown;
       };
-      const options = { colours, texts, link: ask('link'), picture: ask('picture'), example, problem };
+      const options = {
+        colours,
+        texts,
+        link: ask('link'),
+        picture: ask('picture'),
+        example,
+        problem,
+        markdown: settings.markdown,
+      };
       const drawn = await render(page.text, options);
       // One with a problem is drawn again, to tell it again.
       if (problems.length === known) before.set(page.path, { text: page.text, texts, asked, ...drawn });
       return drawn;
     }
 
+    const extraHead = (view: View, path: string, isHome = false, isMissing = false) =>
+      settings.head?.({
+        path,
+        title: view.title,
+        description: view.description,
+        language: view.language,
+        isHome,
+        isMissing,
+      }) ?? [];
     for (const page of pages) {
       const { html, markdown } = await drawGuide(page);
       // A page always has a first heading.
       const hasHeading = page.headings.some(({ level }) => level === 1);
       const view = site.guide(page, (hasHeading ? '' : `<h1>${escapeHtml(page.title)}</h1>\n`) + html);
       const file = toFile(page.path);
-      add(file, view, share.head(view, page.path, page), live.shown.has(page.original ?? page));
+      add(
+        file,
+        view,
+        [...share.head(view, page.path, page), ...extraHead(view, page.path, page.home)],
+        live.shown.has(page.original ?? page),
+      );
       if (!page.original)
         files.set(file.replace(/html$/, 'md'), {
           text: (hasHeading ? '' : `# ${escapeText(page.title)}\n\n`) + markdown,
         });
     }
     problems.push(...addMoved(settings, pages, address, files), ...checkNav(settings, address));
-    for (const [path, view] of site.homes()) add(toFile(path), view, share.head(view, path));
-    add('404.html', site.missing(), []);
+    for (const [path, view] of site.homes())
+      add(toFile(path), view, [...share.head(view, path), ...extraHead(view, path, true)]);
+    const missing = site.missing();
+    add('404.html', missing, extraHead(missing, '/404.html', false, true));
     files.set('llms.txt', { text: share.list(site.contents()) });
     const sitemap = share.sitemap();
     if (sitemap) files.set('sitemap.xml', { text: sitemap });
@@ -312,6 +348,7 @@ export async function createDrawing(
 
     files.set(PLAIN.style, { text: style.css });
     files.set(PLAIN.script, { text: await drawScript('index') });
+    if (settings.softNav) files.set('assets/soft.js', { text: await drawScript('soft') });
     if (live.shown.size) {
       const all = new Set([...classes, 'sr-only', ...live.classes]);
       files.set(LIVE.style, { text: drawStyle(all, colours.css(), theme, live.style).css });
@@ -334,9 +371,17 @@ export async function build(folder: string, out = 'dist', { check = false } = {}
   const settings = await readConfig(folder);
   const output = openOutput(settings, resolve(folder, out));
   const draw = await createDrawing(settings, output.folder, { check });
-  const { pages, files } = await draw();
+  const { pages, examples, files } = await draw();
   writeFiles(output, files);
-  return { pages, policy: policyFor(settings.base) };
+  const policy = policyFor(settings.base);
+  await settings.onBuilt?.({
+    outDir: output.folder,
+    pages,
+    examples,
+    policy,
+    files: [...files.keys()].sort(),
+  });
+  return { pages, policy };
 }
 
 /** Looks for everything that is wrong in the guides of a folder, and writes nothing. */

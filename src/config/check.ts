@@ -30,6 +30,10 @@ const part: Check = (value, name) => {
   if (typeof value !== 'function') wrong(name, 'must be a function that draws the part');
 };
 
+const hook: Check = (value, name) => {
+  if (typeof value !== 'function') wrong(name, 'must be a function');
+};
+
 const isWeb = (value: string) => /^https?:\/\//.test(value) && URL.canParse(value);
 
 const site: Check = (value, name) => {
@@ -114,6 +118,7 @@ const shape = object({
   moved: record(address, target),
   notice: words,
   updated: flag,
+  softNav: flag,
   nav: list(object({ text: words, to: target }, ['text', 'to'])),
   theme: text,
   icon: text,
@@ -121,6 +126,9 @@ const shape = object({
   codeTheme: object({ light: text, dark: text }, ['light', 'dark']),
   picture: object({ from: text, text: words }, ['from', 'text']),
   parts: object(Object.fromEntries(Object.keys(parts).map((name) => [name, part]))),
+  markdown: hook,
+  head: hook,
+  onBuilt: hook,
 });
 
 /** Throws when the settings cannot be used, and names the one that is wrong. */

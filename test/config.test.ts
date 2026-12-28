@@ -29,10 +29,14 @@ describe('settings', () => {
       languages: [{ code: 'en', name: 'English', from: undefined, texts: english }],
       moved: {},
       updated: false,
+      softNav: false,
       nav: [],
       theme: undefined,
       picture: undefined,
       parts,
+      markdown: undefined,
+      head: undefined,
+      onBuilt: undefined,
       files: [],
     });
   });
@@ -190,6 +194,10 @@ describe('settings', () => {
     [{ site: 'https://x.y', picture: { from: 'docs/a.md', text: 'A' } }, '"picture.from" must be a PNG, JPEG, GIF or'],
     [{ parts: { Header: 'x' } }, '"parts.Header" must be a function'],
     [{ parts: { Heder: 'x' } }, 'there is no setting "parts.Heder". There are: Layout, Header'],
+    [{ softNav: 'yes' }, '"softNav" must be true or false'],
+    [{ markdown: 'x' }, '"markdown" must be a function'],
+    [{ head: [] }, '"head" must be a function'],
+    [{ onBuilt: {} }, '"onBuilt" must be a function'],
     [{ languages: { en: { name: 'x', texts: { nxt: 'x' } } } }, 'there is no setting "languages.en.texts.nxt"'],
     [null, 'press.config.js'],
     [[], 'press.config.js could not be read: config must export or return an object'],
@@ -212,6 +220,35 @@ describe('settings', () => {
 
   it('says so when there is nothing to read', async () => {
     await expect(readConfig(folder())).rejects.toThrow('there is no folder "docs", and no press.config.ts');
+  });
+
+  it('reads softNav and extensibility hooks', async () => {
+    const root = folder({
+      'docs/a.md': '# A',
+      'press.config.ts': `
+        export default {
+          softNav: true,
+          markdown: () => {},
+          head: (page) => ['<meta name="x-path" content="' + page.path + '">'],
+          onBuilt: () => {},
+        };
+      `,
+    });
+    const config = await readConfig(root);
+    expect(config.softNav).toBe(true);
+    expect(typeof config.markdown).toBe('function');
+    expect(typeof config.head).toBe('function');
+    expect(typeof config.onBuilt).toBe('function');
+    expect(
+      config.head?.({
+        path: '/a/',
+        title: 'A',
+        description: '',
+        language: 'en',
+        isHome: false,
+        isMissing: false,
+      }),
+    ).toEqual(['<meta name="x-path" content="/a/">']);
   });
 
   it('names the file when it has a fault', async () => {

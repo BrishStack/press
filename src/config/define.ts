@@ -1,4 +1,5 @@
 // The settings as people write them. Kept apart from reading them, so that this entry needs no other package.
+import type markdownIt from 'markdown-it';
 import type { Texts } from '../theme/texts.js';
 import type { Parts } from '../theme/view.js';
 
@@ -50,6 +51,40 @@ export interface Language {
   texts?: Partial<Texts>;
 }
 
+/** A hook that configures the `markdown-it` instance used to render guides. */
+export type MarkdownHook = (md: ReturnType<typeof markdownIt>) => void;
+
+/** Info about the page being rendered, passed to the `head` hook. */
+export interface HeadPage {
+  /** Address of the page on the site, such as `/guide/start/`. */
+  path: string;
+  title: string;
+  description: string;
+  language: string;
+  isHome: boolean;
+  isMissing: boolean;
+}
+
+/** Extra HTML tags to include in `<head>` for a page. */
+export type HeadHook = (page: HeadPage) => string[] | undefined;
+
+/** Summary passed to `onBuilt` after a site build finishes writing files. */
+export interface BuildSummary {
+  /** Absolute path to the output directory. */
+  outDir: string;
+  /** Number of guide pages built. */
+  pages: number;
+  /** Number of live examples checked with TypeScript. */
+  examples: number;
+  /** The Content Security Policy the built site works under. */
+  policy: string;
+  /** Relative paths of files written to `outDir`. */
+  files: string[];
+}
+
+/** Called after a site build finishes writing to disk. */
+export type OnBuiltHook = (summary: BuildSummary) => void | Promise<void>;
+
 export interface Config {
   /** The name of the site. */
   title?: string;
@@ -69,6 +104,8 @@ export interface Config {
   notice?: Words;
   /** Tells below each guide when it was last changed, as git knows it. Default: `false`. */
   updated?: boolean;
+  /** Enables client-side soft navigation between pages when supported. Default: `false`. */
+  softNav?: boolean;
   /** The links at the top of every page. */
   nav?: NavLink[];
   /** A CSS file that changes the values of the theme, such as `./theme.css`. */
@@ -83,6 +120,12 @@ export interface Config {
   picture?: SharedPicture;
   /** Parts of the page to use in place of those of the theme. */
   parts?: Partial<Parts>;
+  /** Configures the `markdown-it` instance used to render guides. */
+  markdown?: MarkdownHook;
+  /** Returns extra HTML lines to append inside `<head>` for each page. */
+  head?: HeadHook;
+  /** Runs after a build finishes writing files to disk. */
+  onBuilt?: OnBuiltHook;
 }
 
 /** The settings of a site, for `press.config.ts`. */

@@ -8,6 +8,8 @@ import { firstPages, say } from '../pages/site.js';
 import type { View } from '../theme/view.js';
 
 const quoted = (text: string) => escapeHtml(text, true);
+const jsonLd = (data: Record<string, unknown>) =>
+  `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 /** What a sitemap can hold. */
 const MOST_ADDRESSES = 50_000;
 const MOST_BYTES = 50_000_000;
@@ -40,7 +42,7 @@ export function createShare(settings: Settings, pages: Page[]) {
     picture && `assets/share-${createHash('sha256').update(picture.data).digest('hex').slice(0, 10)}.${picture.type}`;
 
   /** What the head of a page says. `path` is its address, and `page` its guide if it has one. */
-  function head({ kind, title: name, description, textLanguage }: View, path: string, page?: Page): string[] {
+  function head({ kind, title: name, description, textLanguage, updated }: View, path: string, page?: Page): string[] {
     if (kind === 'missing') return [];
     // A guide that is not translated is only in one place for a search engine.
     const { path: at, own } = page?.original ?? page ?? { path, own: '/' };
@@ -59,6 +61,26 @@ export function createShare(settings: Settings, pages: Page[]) {
         'og:image:alt': say(picture.text, textLanguage),
       }),
     };
+    const structured: Record<string, unknown> =
+      kind === 'home'
+        ? {
+            '@context': 'https://schema.org',
+            '@type': 'WebSite',
+            name: title ?? name,
+            ...(description && { description }),
+            ...(site && { url: whole(at) }),
+            inLanguage: textLanguage,
+          }
+        : {
+            '@context': 'https://schema.org',
+            '@type': 'TechArticle',
+            headline: name,
+            ...(description && { description }),
+            ...(site && { url: whole(at) }),
+            inLanguage: textLanguage,
+            ...(updated && { dateModified: updated }),
+            ...(title && { isPartOf: { '@type': 'WebSite', name: title, ...(site && { url: whole('/') }) } }),
+          };
     return [
       ...(site || page?.original ? [`<link rel="canonical" href="${quoted(whole(at))}">`] : []),
       ...(page?.original ? [] : alternates(own)).map(
@@ -72,6 +94,7 @@ export function createShare(settings: Settings, pages: Page[]) {
         .map(([property, content]) => `<meta property="${property}" content="${quoted(String(content))}">`),
       // The rest it takes from the lines above.
       `<meta name="twitter:card" content="${picture ? 'summary_large_image' : 'summary'}">`,
+      jsonLd(structured),
     ];
   }
 

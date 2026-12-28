@@ -66,6 +66,7 @@
     "@brishstack/icons": ">=0.0.0 <1.0.0",
     "@brishstack/js": ">=0.0.0 <1.0.0",
     "@brishstack/primitives": ">=0.0.0 <1.0.0",
+    "@brishstack/router": ">=0.0.0 <1.0.0",
     "@brishstack/signals": ">=0.0.0 <1.0.0",
     "@brishstack/ui": ">=0.0.0 <1.0.0",
     "@brishstack/web": ">=0.0.0 <1.0.0",
@@ -73,6 +74,12 @@
     "vite": ">=8"
   },
   "peerDependenciesMeta": {
+    "@brishstack/primitives": {
+      "optional": true
+    },
+    "@brishstack/router": {
+      "optional": true
+    },
     "typescript": {
       "optional": true
     }
@@ -88,6 +95,7 @@
     "@brishstack/icons": "file:../icons",
     "@brishstack/js": "file:../js/packages/core",
     "@brishstack/primitives": "file:../primitives",
+    "@brishstack/router": "file:../router",
     "@brishstack/signals": "file:../js/packages/signals",
     "@brishstack/tsconfig": "^0.1.1",
     "@brishstack/ui": "file:../ui",

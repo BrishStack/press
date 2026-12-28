@@ -11,7 +11,16 @@ import { parts } from '../theme/index.js';
 import { type Texts, textsFor } from '../theme/texts.js';
 import type { Part, Parts } from '../theme/view.js';
 import { checkConfig } from './check.js';
-import type { Language, NavLink, SharedPicture, SideGroup, Words } from './define.js';
+import type {
+  HeadHook,
+  Language,
+  MarkdownHook,
+  NavLink,
+  OnBuiltHook,
+  SharedPicture,
+  SideGroup,
+  Words,
+} from './define.js';
 
 /** The settings of a site, checked and with nothing left out. */
 export interface Settings {
@@ -31,6 +40,7 @@ export interface Settings {
   moved: Record<string, string>;
   notice: Words | undefined;
   updated: boolean;
+  softNav: boolean;
   nav: NavLink[];
   icon: SiteFile | undefined;
   script: SiteFile | undefined;
@@ -40,6 +50,9 @@ export interface Settings {
   /** What other sites show beside a link. */
   picture: SitePicture | undefined;
   parts: Parts;
+  markdown: MarkdownHook | undefined;
+  head: HeadHook | undefined;
+  onBuilt: OnBuiltHook | undefined;
   /** The settings file, what it imports, the theme file, the icon, the script and the picture. */
   files: string[];
 }
@@ -250,6 +263,7 @@ export async function readConfig(folder: string): Promise<Settings> {
     moved: config.moved ?? {},
     notice: config.notice,
     updated: config.updated ?? false,
+    softNav: config.softNav ?? false,
     nav: config.nav ?? [],
     icon,
     script,
@@ -257,6 +271,9 @@ export async function readConfig(folder: string): Promise<Settings> {
     codeTheme,
     picture,
     parts: { ...parts, ...own },
+    markdown: config.markdown,
+    head: config.head,
+    onBuilt: config.onBuilt,
     files: [
       ...loaded.dependencies,
       ...[theme, icon?.file, script?.file, picture?.file].filter((each) => each !== undefined),

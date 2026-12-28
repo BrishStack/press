@@ -141,7 +141,7 @@ export function findPages(
       named.add(own);
       const path = address(name);
       const text = readFileSync(file, 'utf8');
-      const about = read(text);
+      const about = read(text, settings.markdown);
       const last = decode(own.split('/').at(-2)!);
       const parts = name.split('/').filter(Boolean);
       const page: Page = {

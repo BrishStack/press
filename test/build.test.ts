@@ -579,3 +579,52 @@ describe('the output folder', () => {
     expect(page(root, 'index.html')).toContain('A');
   });
 });
+
+describe('extensibility hooks', () => {
+  it('runs markdown, head, and onBuilt hooks during build', async () => {
+    const root = folder({
+      'docs/index.md': '# Tea\n\nDrink tea.',
+      'docs/cup.md': '# Cup\n\nPour tea.',
+      'press.config.ts': `
+        import { writeFileSync } from 'node:fs';
+        import { join } from 'node:path';
+        export default {
+          title: 'Tea',
+          markdown(md) {
+            md.core.ruler.push('mark-tea', (state) => {
+              for (const token of state.tokens)
+                for (const child of token.children ?? [])
+                  if (child.type === 'text') child.content = child.content.replaceAll('tea', 'matcha');
+            });
+          },
+          head(page) {
+            return [\`<meta name="x-page" content="\${page.path}:\${page.isHome}:\${page.isMissing}">\`];
+          },
+          async onBuilt(summary) {
+            writeFileSync(join(summary.outDir, 'summary.json'), JSON.stringify(summary));
+          },
+        };
+      `,
+    });
+    await build(root);
+    const home = page(root, 'index.html');
+    const cup = page(root, 'cup/index.html');
+    const missing = page(root, '404.html');
+    expect(home).toContain('<p>Drink matcha.</p>');
+    expect(home).toContain('<meta name="description" content="Drink matcha.">');
+    expect(home).toContain('<meta name="x-page" content="/:false:false">');
+    expect(cup).toContain('<p>Pour matcha.</p>');
+    expect(cup).toContain('<meta name="x-page" content="/cup/:false:false">');
+    expect(missing).toContain('<meta name="x-page" content="/404.html:false:true">');
+    const summary = JSON.parse(page(root, 'summary.json'));
+    expect(summary).toMatchObject({
+      outDir: join(root, 'dist'),
+      pages: 2,
+      examples: 0,
+      policy: expect.stringContaining("default-src 'self'"),
+    });
+    expect(summary.files).toContain('index.html');
+    expect(summary.files).toContain('cup/index.html');
+    expect(summary.files).toContain('404.html');
+  });
+});

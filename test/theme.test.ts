@@ -489,7 +489,7 @@ describe('a guide', () => {
     for (const file of ['index.html', 'b/index.html', '404.html']) {
       expect(read(file), file).not.toContain('<img');
       expect(read(file).match(/<\/title>/g)).toHaveLength(1);
-      expect(read(file).match(/<\/script>/g)).toHaveLength(3);
+      expect(read(file).match(/<\/script>/g)).toHaveLength(file === '404.html' ? 3 : 4);
       // Outside the quotes of its values, no tag has a listener.
       for (const [tag] of read(file).matchAll(/<[a-z][^<>]*>/g))
         expect(tag.replace(/"[^"]*"/g, '')).not.toMatch(/\son\w+\s*=/);
@@ -504,6 +504,14 @@ describe('a guide', () => {
 });
 
 describe('the look', () => {
+  it('enables MPA view transitions only when reduced motion is not preferred', async () => {
+    const { read } = await make({ 'docs/a.md': '# A' });
+    const css = read('assets/press.css');
+    expect(css).toMatch(
+      /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{\s*@view-transition\s*\{\s*navigation:\s*auto;?\s*\}\s*\}/,
+    );
+  });
+
   it('has the classes of the theme and the values of the user, theirs last', async () => {
     const { read } = await make(
       {

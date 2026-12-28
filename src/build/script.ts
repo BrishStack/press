@@ -8,10 +8,10 @@ const entry = (name: string) =>
 const shared = new Map<string, Promise<string>>();
 
 /**
- * A browser script in one small file: `index` for every page, `live` for one with live examples, `box` for searching.
- * It is the same for every site.
+ * A browser script in one small file: `index` for every page, `live` for one with live examples, `box` for searching,
+ * `soft` for opt-in client-side soft navigation. It is the same for every site.
  */
-export function drawScript(name: 'index' | 'live' | 'box'): Promise<string> {
+export function drawScript(name: 'index' | 'live' | 'box' | 'soft'): Promise<string> {
   const made = shared.get(name) ?? bundle(entry(name));
   shared.set(name, made);
   return made;

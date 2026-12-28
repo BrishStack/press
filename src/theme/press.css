@@ -1,5 +1,11 @@
 /* What classes in the markup cannot say: the text of the guides, and states that the browser script sets.
    It goes between the values of the theme and the user's own file. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+
 @layer bs.components {
   :root {
     /* How much an own header that stays in sight covers. */
