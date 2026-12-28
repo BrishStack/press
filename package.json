@@ -57,19 +57,19 @@
     "version-packages": "changeset version && node scripts/sync-version.mjs && npm install --package-lock-only"
   },
   "dependencies": {
-    "markdown-it": "^15.2.1",
-    "shiki": "^4.8.2"
-  },
-  "peerDependencies": {
     "@brishstack/compiler": ">=0.0.0 <1.0.0",
     "@brishstack/css": ">=0.0.0 <1.0.0",
     "@brishstack/icons": ">=0.0.0 <1.0.0",
     "@brishstack/js": ">=0.0.0 <1.0.0",
-    "@brishstack/primitives": ">=0.0.0 <1.0.0",
-    "@brishstack/router": ">=0.0.0 <1.0.0",
     "@brishstack/signals": ">=0.0.0 <1.0.0",
     "@brishstack/ui": ">=0.0.0 <1.0.0",
     "@brishstack/web": ">=0.0.0 <1.0.0",
+    "markdown-it": "^15.2.1",
+    "shiki": "^4.8.2"
+  },
+  "peerDependencies": {
+    "@brishstack/primitives": ">=0.0.0 <1.0.0",
+    "@brishstack/router": ">=0.0.0 <1.0.0",
     "typescript": ">=5",
     "vite": ">=8"
   },
