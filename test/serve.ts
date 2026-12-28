@@ -11,7 +11,10 @@ const TYPES: Record<string, string> = {
 
 /** What a page says that is wrong. WebKit fetches pages early over HTTPS only, and says so here each time. */
 export const isError = (message: ConsoleMessage) =>
-  message.type() === 'error' && !message.text().startsWith('Prefetch request denied: URL must be secure');
+  message.type() === 'error' &&
+  !message.text().startsWith('Prefetch request denied: URL must be secure') &&
+  // Firefox says so when a page moves on in a tab that is not in front.
+  !message.text().includes('Skipped ViewTransition');
 
 /**
  * Only for this computer, and by its number: another program may have the same port on the other address of `localhost`.

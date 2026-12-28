@@ -7,5 +7,7 @@ import { search } from './search.js';
 import { tabs } from './tabs.js';
 import { theme } from './theme.js';
 
-for (const start of [theme, menus, code, page, tabs, scrollers, headings, search]) start();
-document.documentElement.dataset.js = 'on';
+// Once: a page that is moved to without a reload may bring the script of its live examples, which has all this too.
+const { dataset } = document.documentElement;
+if (!dataset.js) for (const start of [theme, menus, code, page, tabs, scrollers, headings, search]) start();
+dataset.js = 'on';

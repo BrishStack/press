@@ -82,7 +82,8 @@ try {
   const own = readdirSync(join(app, 'node_modules/@brishstack/press')).sort().join();
   report('it has only the package in it', own === 'LICENSE,README.md,dist,package.json,src', own);
   const { dependencies } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-  report('it needs two packages', Object.keys(dependencies).join() === 'markdown-it,shiki', Object.keys(dependencies));
+  const others = Object.keys(dependencies).filter((name) => !name.startsWith('@brishstack/'));
+  report('it needs two packages of others', others.join() === 'markdown-it,shiki', others);
 
   writeFileSync(join(app, 'docs/index.md'), '# Tea\n\n```ts\nconst a = 1;\n```\n');
   writeFileSync(
@@ -207,8 +208,9 @@ defineConfig({ titel: 'Shop' });`,
   const part = strictly.status === 0 ? readFileSync(join(strict, 'dist/index.html'), 'utf8') : '';
   report('the part in the guide works there', /<header[\s\S]*a lot of tea/.test(part), strictly.stderr + part);
 
-  // Every type is checked, also those of the package: it may need none of `markdown-it`, `shiki` or `vite`.
-  for (const name of ['markdown-it', 'shiki', 'vite'])
+  // Every type is checked, also those of the package: it may not need `shiki` or `vite`. The setting `markdown` has the
+  // type of `markdown-it`, which comes with press.
+  for (const name of ['shiki', 'vite'])
     rmSync(join(app, 'node_modules', name), { recursive: true, force: true });
   const compilerOptions = {
     ...{ noEmit: true, strict: true, skipLibCheck: false, module: 'nodenext', target: 'es2022', types: [] },

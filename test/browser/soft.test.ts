@@ -28,6 +28,7 @@ function pageHtml(opts: {
   sideCurrent?: string;
   softNav?: boolean;
   includeMain?: boolean;
+  head?: string;
 }): string {
   const canonical = opts.canonical ? `<link rel="canonical" href="${opts.canonical}">` : '';
   const nav = (href: string, label: string) =>
@@ -47,6 +48,7 @@ function pageHtml(opts: {
 <title>${opts.title}</title>
 <meta name="description" content="${opts.description}">
 ${canonical}
+${opts.head ?? '<link rel="stylesheet" href="/plain.css">'}
 <script type="module">import * as soft from '/soft.js'; window.__soft = soft;</script>
 </head>
 <body>
@@ -104,6 +106,7 @@ beforeAll(async () => {
           '<a id="to-lang" href="/c/" hreflang="bn">Bangla</a>',
           '<a id="to-dl" href="/c/" download="file.html">Download</a>',
           '<a id="to-no-soft" href="/c/" data-no-soft-nav>No soft</a>',
+          '<a id="to-app" href="/app/">App</a>',
           '<a id="to-missing" href="/missing/">Missing</a>',
           '<a id="to-no-main" href="/no-main/">No main</a>',
           '<div id="local" style="margin-top:1200px">Local section</div>',
@@ -136,6 +139,24 @@ beforeAll(async () => {
         activeNav: '/c/',
         softNav,
       }),
+    },
+    '/app/': {
+      body: pageHtml({
+        title: 'App · Docs',
+        description: 'An app of its own',
+        heading: 'App',
+        body: '<div id="app"></div><a id="to-a" href="/a/">Go A</a>',
+        head: '<link rel="stylesheet" href="/app.css"><script type="module" src="/app.js"></script>',
+        softNav,
+      }),
+    },
+    '/plain.css': { type: 'text/css', body: 'main { color: rgb(1, 1, 1) }' },
+    '/app.css': { type: 'text/css', body: 'main { background: rgb(2, 2, 2) }' },
+    '/app.js': {
+      type: 'text/javascript',
+      body: `const draw = () => { const app = document.querySelector('#app'); if (app) app.textContent = 'runs'; };
+(globalThis.__pressNav ??= []).push({ mount: draw });
+draw();`,
     },
     '/no-main/': {
       body: pageHtml({
@@ -306,6 +327,39 @@ describe('soft navigation', () => {
       hasAside: true,
       sameCanvas: true,
     });
+  });
+
+  it('brings along the script and the styles of a page that is an app of its own', async () => {
+    const page = await browser.newPage();
+    // The new styles are slow. Until they are there, the old page keeps its own.
+    await page.route('**/app.css', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await route.continue();
+    });
+    await page.goto(`${baseUrl}/a/`);
+    await page.waitForFunction(() => Boolean((window as unknown as { __soft?: unknown }).__soft));
+    const looks = () =>
+      page.evaluate(() => {
+        const { color, backgroundColor } = getComputedStyle(document.querySelector('main')!);
+        return { heading: document.querySelector('main h1')!.textContent, color, backgroundColor };
+      });
+    const plain = { heading: 'Heading A', color: 'rgb(1, 1, 1)', backgroundColor: 'rgba(0, 0, 0, 0)' };
+    const app = { heading: 'App', color: 'rgb(0, 0, 0)', backgroundColor: 'rgb(2, 2, 2)' };
+    await page.evaluate(() => (window as unknown as { __soft: { startSoftNav: () => unknown } }).__soft.startSoftNav());
+
+    await page.click('#to-app');
+    await page.waitForTimeout(150);
+    expect(await looks()).toEqual(plain);
+    await page.waitForFunction(() => document.querySelector('#app')?.textContent === 'runs');
+    expect(await looks()).toEqual(app);
+
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector('main h1')?.textContent === 'Heading A');
+    expect(await looks()).toEqual(plain);
+
+    await page.goForward();
+    await page.waitForFunction(() => document.querySelector('#app')?.textContent === 'runs');
+    expect(await looks()).toEqual(app);
   });
 
   it('scrolls to #hash target after soft navigation', async () => {

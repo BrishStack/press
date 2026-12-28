@@ -170,6 +170,44 @@ function syncHeaderNav(currentDoc: Document, nextDoc: Document, url: URL): void 
   }
 }
 
+/** Module scripts that ran already, by address. A module runs once: after that, its hook draws again. */
+const ran = new Set<string>();
+const SCRIPTS = 'script[type="module"][src]';
+const sheets = () => document.head.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"][href]');
+const addresses = (doc: Document, url: URL, selector: string, attr: string) =>
+  new Set([...doc.head.querySelectorAll(selector)].map((el) => new URL(el.getAttribute(attr)!, url).href));
+
+/**
+ * Loads the stylesheets that only the next page has. They rest until the function it gives is called: that one
+ * changes from the styles of this page to those of the next.
+ */
+async function loadStyles(nextDoc: Document, url: URL): Promise<() => void> {
+  const next = addresses(nextDoc, url, 'link[rel="stylesheet"][href]', 'href');
+  const here = new Set([...sheets()].map(({ href }) => href));
+  await Promise.all(
+    [...next]
+      .filter((href) => !here.has(href))
+      .map(
+        (href) =>
+          new Promise((resolve) => {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.onerror = resolve;
+            // Not by `media`: Safari then loads the file again, and the page stands without styles meanwhile.
+            link.onload = () => {
+              if (link.sheet) link.sheet.disabled = true;
+              resolve(undefined);
+            };
+            link.href = href;
+            document.head.append(link);
+          }),
+      ),
+  );
+  return () => {
+    for (const { href, sheet } of sheets()) if (sheet) sheet.disabled = !next.has(href);
+  };
+}
+
 /**
  * Swaps `<main>`, `<aside>`, mobile TOC, sidebar, header active nav state, and SEO `<head>` metadata
  * from `nextDoc` into `currentDoc`. Leaves `<header>` and `<footer class="foot">` (including canvases) intact.
@@ -260,6 +298,8 @@ export interface SoftNavOptions {
   fallback?: (url: string) => void;
 }
 
+type Loaded = { nextDoc: Document; url: URL; restyle: () => void };
+
 /**
  * Starts opt-in client-side soft navigation backed by `@brishstack/router/core`.
  * Does nothing and returns `undefined` when `softNav` is disabled.
@@ -271,6 +311,7 @@ export function startSoftNav(options: SoftNavOptions = {}) {
   const doFetch = options.fetch ?? fetch;
   const fallback = options.fallback ?? ((href: string) => location.assign(href));
 
+  for (const src of addresses(document, new URL(location.href), SCRIPTS, 'src')) ran.add(src);
   let initialHref = history.get();
   let skipInitial = true;
 
@@ -300,7 +341,9 @@ export function startSoftNav(options: SoftNavOptions = {}) {
               fallback(url.href);
               return null;
             }
-            return { nextDoc, url };
+            const restyle = await loadStyles(nextDoc, url);
+            if (signal.aborted) return null;
+            return { nextDoc, url, restyle };
           } catch (error) {
             if (signal.aborted || (error as { name?: string })?.name === 'AbortError') return null;
             fallback(url.href);
@@ -312,7 +355,7 @@ export function startSoftNav(options: SoftNavOptions = {}) {
   });
 
   const unsubscribe = router.subscribe((state) => {
-    const data = state.matches[0]?.data as { nextDoc: Document; url: URL } | null | undefined;
+    const data = state.matches[0]?.data as Loaded | null | undefined;
     if (state.status !== 'idle' || !data) return;
     initialHref = state.location.href;
     for (const hook of hookList()) hook.dispose?.();
@@ -320,10 +363,19 @@ export function startSoftNav(options: SoftNavOptions = {}) {
       fallback(data.url.href);
       return;
     }
+    data.restyle();
+    const footer = document.querySelector<HTMLElement>('footer.foot');
+    if (footer) footer.hidden = !data.nextDoc.querySelector('footer');
     code();
     page();
     tabs();
     for (const hook of hookList()) hook.mount?.();
+    // A script that is new here draws its part by itself.
+    for (const src of addresses(data.nextDoc, data.url, SCRIPTS, 'src'))
+      if (!ran.has(src)) {
+        ran.add(src);
+        import(/* @vite-ignore */ src).catch(() => ran.delete(src));
+      }
     scrollToTarget(data.url, state.fresh);
     if (!data.url.hash && state.fresh) focusAndAnnounce();
   });
