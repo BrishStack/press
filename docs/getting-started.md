@@ -159,3 +159,15 @@ The marks change with `base`, and with a new version of `press`. Guides with `li
 A fixed `style="…"` in an example or in a [part of your own](settings.md#parts) is blocked by this policy. Use a class. In an example, a style that it works out, such as `style={{ color }}`, is fine.
 
 Next: [writing guides](writing.md), and [the settings](settings.md).
+
+## Add what you need
+
+Each is a package of its own, and nothing of it is in your app until you install it.
+
+| You want | Install | Guide |
+| --- | --- | --- |
+| pages that change without a reload | `npm install @brishstack/router` | [softNav](https://press.brishstack.com/docs/extensions) |
+| examples that use a store | `npm install @brishstack/store` | [the store](https://js.brishstack.com/docs/store) |
+| mistakes shown in your editor | `npm install --save-dev typescript` | [types](https://js.brishstack.com/docs/start#types-in-your-editor) |
+
+Styles, icons and the components of `@brishstack/ui` are here already, for the examples in your guides. The router is only for `softNav`, which changes pages without a reload.
