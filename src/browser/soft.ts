@@ -1,5 +1,6 @@
 import { browser, createRouter, type History, route } from '@brishstack/router/core';
 import { code, page } from './code.js';
+import { follow } from './menus.js';
 import { say } from './say.js';
 import { tabs } from './tabs.js';
 
@@ -43,24 +44,17 @@ export function shouldIntercept(event: MouseEvent, link: HTMLAnchorElement, curr
     link.hasAttribute('download') ||
     link.isContentEditable ||
     !/^(_self)?$/i.test(link.target) ||
-    link.hasAttribute('hreflang') ||
     link.hasAttribute('data-no-soft-nav') ||
     /\bexternal\b/i.test(link.rel)
   )
     return false;
   const raw = link.getAttribute('href');
   if (!raw || raw.startsWith('#')) return false;
-  let target: URL;
-  let current: URL;
-  try {
-    current = new URL(currentHref);
-    target = new URL(raw, current);
-  } catch {
-    return false;
-  }
-  if (target.protocol !== 'http:' && target.protocol !== 'https:') return false;
-  if (target.origin !== current.origin) return false;
-  if (target.pathname === current.pathname && target.search === current.search && target.hash) return false;
+  // For an address that cannot be read, these are empty.
+  const { protocol, origin, pathname, search, hash } = link;
+  const current = new URL(currentHref);
+  if (!/^https?:$/.test(protocol) || origin !== current.origin) return false;
+  if (pathname === current.pathname && search === current.search && hash) return false;
   return true;
 }
 
@@ -71,104 +65,72 @@ function syncSlot(currentEl: Element | null, nextEl: Element | null, insert: (el
   else currentEl?.remove();
 }
 
-/** Updates, creates, or removes a `<head>` element matched by `selector`. */
-function syncHeadTag(
-  doc: Document,
-  selector: string,
-  nextEl: Element | null,
-  attr: string,
-  create: () => Element,
-): void {
-  const current = doc.head.querySelector(selector);
-  const value = nextEl?.getAttribute(attr);
-  if (value == null) {
-    current?.remove();
-    return;
-  }
-  if (current) {
-    current.setAttribute(attr, value);
-  } else {
-    const el = create();
-    el.setAttribute(attr, value);
-    doc.head.append(el);
-  }
-}
-
-const HEAD_METAS: readonly { selector: string; attr: string; create: (doc: Document) => Element }[] = [
-  {
-    selector: 'meta[name="description"]',
-    attr: 'content',
-    create: (doc) => {
-      const el = doc.createElement('meta');
-      el.setAttribute('name', 'description');
-      return el;
-    },
-  },
-  {
-    selector: 'link[rel="canonical"]',
-    attr: 'href',
-    create: (doc) => {
-      const el = doc.createElement('link');
-      el.setAttribute('rel', 'canonical');
-      return el;
-    },
-  },
-  {
-    selector: 'meta[property="og:title"]',
-    attr: 'content',
-    create: (doc) => {
-      const el = doc.createElement('meta');
-      el.setAttribute('property', 'og:title');
-      return el;
-    },
-  },
-  {
-    selector: 'meta[property="og:description"]',
-    attr: 'content',
-    create: (doc) => {
-      const el = doc.createElement('meta');
-      el.setAttribute('property', 'og:description');
-      return el;
-    },
-  },
-  {
-    selector: 'meta[property="og:url"]',
-    attr: 'content',
-    create: (doc) => {
-      const el = doc.createElement('meta');
-      el.setAttribute('property', 'og:url');
-      return el;
-    },
-  },
+/** What in `<head>` tells others about the page. */
+const ABOUT = [
+  'meta[name="description"]',
+  'link[rel="canonical"]',
+  'meta[property="og:title"]',
+  'meta[property="og:description"]',
+  'meta[property="og:url"]',
 ];
 
-/** Normalizes a link's pathname for active-state comparisons. */
-function normalizePath(href: string, base: string): string {
-  try {
-    return new URL(href, base).pathname.replace(/\/+$/, '') || '/';
-  } catch {
-    return href;
+/** What in an element is in a language, or leads to a page in one. */
+const WORDS =
+  'href hreflang lang title placeholder aria-label aria-current data-same data-results data-best data-part data-none';
+/** Those that only some pages have. Others that are missing may be set by a script of the page. */
+const SOMETIMES = ['aria-current', 'data-same'];
+
+/**
+ * Gives `here` the words and the links of `next`, which is the same part of another page. Its elements stay, with their
+ * listeners and with what scripts put between them.
+ */
+function reword(here: Element, next: Element): void {
+  for (const name of WORDS.split(' ')) {
+    const value = next.getAttribute(name);
+    if (value === null) {
+      if (SOMETIMES.includes(name)) here.removeAttribute(name);
+    } else if (value !== here.getAttribute(name)) here.setAttribute(name, value);
+  }
+  let at = here.firstChild;
+  for (const child of next.childNodes) {
+    let node = at;
+    while (node && node.nodeName !== child.nodeName) node = node.nextSibling;
+    if (!node) continue;
+    at = node.nextSibling;
+    if (child instanceof Text) {
+      if (node.nodeValue !== child.nodeValue) node.nodeValue = child.nodeValue;
+    } else if (child instanceof Element && child.localName !== 'svg') reword(node as Element, child);
   }
 }
 
-/** Updates `aria-current="page"` on `<header>` nav links without replacing `<header>`. */
-function syncHeaderNav(currentDoc: Document, nextDoc: Document, url: URL): void {
-  const currentLinks = currentDoc.querySelectorAll<HTMLAnchorElement>('header nav a[href]');
-  if (!currentLinks.length) return;
-  const active = new Set<string>();
-  for (const link of nextDoc.querySelectorAll<HTMLAnchorElement>('header nav a[aria-current="page"]')) {
-    const raw = link.getAttribute('href');
-    if (raw) active.add(normalizePath(raw, url.href));
+/** The parts of a page around its text, and the language of it all. */
+function syncFrame(currentDoc: Document, nextDoc: Document): void {
+  for (const selector of ['.press-skip', 'header', 'footer']) {
+    const here = currentDoc.querySelector(`body > ${selector}`);
+    const next = nextDoc.querySelector(`body > ${selector}`);
+    if (here && next) reword(here, next);
   }
-  const targetPath = normalizePath(url.pathname, url.href);
-  for (const link of currentLinks) {
-    const raw = link.getAttribute('href');
-    const path = raw ? normalizePath(raw, url.href) : '';
-    const isCurrent = active.size > 0 ? active.has(path) : path === targetPath;
-    if (isCurrent) link.setAttribute('aria-current', 'page');
-    else link.removeAttribute('aria-current');
+  const root = currentDoc.documentElement;
+  const nextRoot = nextDoc.documentElement;
+  if (root.lang === nextRoot.lang) return;
+  // New ones, because the box may have loaded the guides of the other language.
+  for (const selector of ['.press-search', 'template[data-copy]']) {
+    const next = nextDoc.querySelector(selector);
+    if (next) currentDoc.querySelector(selector)?.replaceWith(currentDoc.importNode(next, true));
   }
+  const file = nextDoc.querySelector<HTMLElement>('[data-search]')?.dataset.search;
+  const script = currentDoc.querySelector<HTMLElement>('[data-search]');
+  if (file && script) script.dataset.search = file;
+  // Last: scripts of the page may wait for it.
+  root.dir = nextRoot.dir;
+  root.toggleAttribute('data-spaced', nextRoot.hasAttribute('data-spaced'));
+  root.lang = nextRoot.lang;
 }
+
+/** Whether both pages are the same one that runs, such as a front with a scene, in two languages. */
+const isKept = (nextDoc: Document, currentDoc: Document = document): boolean =>
+  currentDoc.documentElement.lang !== nextDoc.documentElement.lang &&
+  [currentDoc, nextDoc].every((doc) => doc.querySelector('main [data-soft-keep]'));
 
 /** Module scripts that ran already, by address. A module runs once: after that, its hook draws again. */
 const ran = new Set<string>();
@@ -209,11 +171,12 @@ async function loadStyles(nextDoc: Document, url: URL): Promise<() => void> {
 }
 
 /**
- * Swaps `<main>`, `<aside>`, mobile TOC, sidebar, header active nav state, and SEO `<head>` metadata
- * from `nextDoc` into `currentDoc`. Leaves `<header>` and `<footer class="foot">` (including canvases) intact.
+ * Swaps `<main>`, `<aside>`, mobile TOC, sidebar, and SEO `<head>` metadata from `nextDoc` into `currentDoc`.
+ * `<header>` and `<footer class="foot">` get the words and links of the next page, and keep their elements
+ * (including canvases).
  * Returns `false` if `nextDoc` or `currentDoc` lacks a `<main>` element.
  */
-export function swapPage(nextDoc: Document, url: URL, currentDoc: Document = document): boolean {
+export function swapPage(nextDoc: Document, currentDoc: Document = document): boolean {
   const currentMain = currentDoc.querySelector('main');
   const nextMain = nextDoc.querySelector('main');
   if (!currentMain || !nextMain) return false;
@@ -221,8 +184,12 @@ export function swapPage(nextDoc: Document, url: URL, currentDoc: Document = doc
   const currentWrapper = currentMain.parentElement;
   const nextWrapper = nextMain.parentElement;
 
-  const adoptedMain = currentDoc.importNode(nextMain, true);
-  currentMain.replaceWith(adoptedMain);
+  let adoptedMain = currentMain;
+  if (isKept(nextDoc, currentDoc)) reword(currentMain, nextMain);
+  else {
+    adoptedMain = currentDoc.importNode(nextMain, true);
+    currentMain.replaceWith(adoptedMain);
+  }
 
   // Sync grid wrapper classes when moving between home and guide layouts.
   if (currentWrapper && nextWrapper && currentWrapper !== currentDoc.body && nextWrapper !== nextDoc.body) {
@@ -248,13 +215,14 @@ export function swapPage(nextDoc: Document, url: URL, currentDoc: Document = doc
     );
   }
 
-  syncHeaderNav(currentDoc, nextDoc, url);
+  syncFrame(currentDoc, nextDoc);
 
   // Update <head> metadata.
   if (nextDoc.title) currentDoc.title = nextDoc.title;
-  for (const meta of HEAD_METAS) {
-    syncHeadTag(currentDoc, meta.selector, nextDoc.head.querySelector(meta.selector), meta.attr, () =>
-      meta.create(currentDoc),
+  for (const selector of ABOUT) {
+    const next = nextDoc.head.querySelector(selector);
+    syncSlot(currentDoc.head.querySelector(selector), next && currentDoc.importNode(next, true), (el) =>
+      currentDoc.head.append(el),
     );
   }
 
@@ -330,11 +298,7 @@ export function startSoftNav(options: SoftNavOptions = {}) {
             const response = await doFetch(url.href, { signal, headers: { Accept: 'text/html' } });
             if (signal.aborted) return null;
             const contentType = response.headers.get('content-type') ?? '';
-            if (!response.ok || !contentType.includes('text/html')) {
-              fallback(url.href);
-              return null;
-            }
-            const html = await response.text();
+            const html = response.ok && contentType.includes('text/html') ? await response.text() : '';
             if (signal.aborted) return null;
             const nextDoc = new DOMParser().parseFromString(html, 'text/html');
             if (!nextDoc.querySelector('main')) {
@@ -354,30 +318,50 @@ export function startSoftNav(options: SoftNavOptions = {}) {
     ],
   });
 
+  /** The link to another language that was chosen. */
+  let switched: HTMLAnchorElement | undefined;
+
   const unsubscribe = router.subscribe((state) => {
     const data = state.matches[0]?.data as Loaded | null | undefined;
     if (state.status !== 'idle' || !data) return;
     initialHref = state.location.href;
-    for (const hook of hookList()) hook.dispose?.();
-    if (!swapPage(data.nextDoc, data.url)) {
-      fallback(data.url.href);
+    const { nextDoc, url } = data;
+    const kept = isKept(nextDoc);
+    if (!kept) for (const hook of hookList()) hook.dispose?.();
+    if (!swapPage(nextDoc)) {
+      fallback(url.href);
       return;
     }
     data.restyle();
     const footer = document.querySelector<HTMLElement>('footer.foot');
-    if (footer) footer.hidden = !data.nextDoc.querySelector('footer');
+    if (footer) footer.hidden = !nextDoc.querySelector('footer');
     code();
     page();
     tabs();
-    for (const hook of hookList()) hook.mount?.();
+    if (!kept) for (const hook of hookList()) hook.mount?.();
     // A script that is new here draws its part by itself.
-    for (const src of addresses(data.nextDoc, data.url, SCRIPTS, 'src'))
+    for (const src of addresses(nextDoc, url, SCRIPTS, 'src'))
       if (!ran.has(src)) {
         ran.add(src);
         import(/* @vite-ignore */ src).catch(() => ran.delete(src));
       }
-    scrollToTarget(data.url, state.fresh);
-    if (!data.url.hash && state.fresh) focusAndAnnounce();
+    follow();
+    for (const menu of document.querySelectorAll<HTMLDetailsElement>('header details[open]')) {
+      // Safari does not focus a link that is pressed.
+      if (switched || menu.contains(document.activeElement))
+        menu.querySelector('summary')!.focus({ preventScroll: true });
+      menu.open = false;
+    }
+    const from = switched;
+    switched = undefined;
+    // In another language, the reader stays at the place, and the keyboard at the menu.
+    if (from && state.fresh) {
+      if (!('same' in from.dataset)) scrollToTarget(url, true);
+      say(document.title);
+      return;
+    }
+    scrollToTarget(url, state.fresh);
+    if (!url.hash && state.fresh) focusAndAnnounce();
   });
 
   const onClick = (event: MouseEvent) => {
@@ -386,6 +370,7 @@ export function startSoftNav(options: SoftNavOptions = {}) {
     if (!link || !shouldIntercept(event, link)) return;
     const url = new URL(link.href, location.href);
     event.preventDefault();
+    switched = link.hreflang ? link : undefined;
     router.visit(url.pathname + url.search + url.hash);
   };
 

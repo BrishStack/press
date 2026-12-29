@@ -1,5 +1,5 @@
 /** Keeps the section that is read in the links to other languages, where that page has the same ones. */
-function follow(): void {
+export function follow(): void {
   for (const link of document.querySelectorAll<HTMLAnchorElement>('[data-same]')) link.hash = location.hash;
 }
 

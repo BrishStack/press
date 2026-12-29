@@ -19,18 +19,20 @@ const TAKEN = 'input,textarea,select,[contenteditable],[data-live],[role]:not(ma
  * what was typed until it is there. This part is in the script of every page, so it is as small as it can be.
  */
 export function search(): void {
-  const box = document.querySelector<HTMLDialogElement>('.press-search');
+  const find = () => document.querySelector<HTMLDialogElement>('.press-search');
   // The page may have a part of its own in place of ours.
-  if (!box) return;
-  const input = box.querySelector('input')!;
+  if (!find()) return;
   let tries = 0;
-  let isLoaded = false;
+  /** The box that has its guides. Without a reload, another language brings another one. */
+  let loaded: Element | undefined;
   const open = async () => {
+    const box = find()!;
+    const input = box.querySelector('input')!;
     if (!box.open) box.showModal();
     input.focus();
     input.select();
-    if (isLoaded) return;
-    isLoaded = true;
+    if (loaded === box) return;
+    loaded = box;
     box.dataset.state = 'waiting';
     // A browser may remember that an address failed, so each try has its own.
     const url = `${document.querySelector<HTMLElement>('[data-search]')!.dataset.search}?${tries++}`;
@@ -39,18 +41,18 @@ export function search(): void {
       file.start(box, file.default);
       box.dataset.state = 'ready';
     } catch {
-      isLoaded = false;
+      loaded = undefined;
       box.dataset.state = 'failed';
     }
   };
 
   // The one at the top, and the one in the box to try again.
-  for (const button of document.querySelectorAll<HTMLElement>('[data-search-button]'))
-    button.addEventListener('click', () => {
-      // Not every browser does this by itself, and the focus comes back to it later.
-      button.focus();
-      open();
-    });
+  addEventListener('click', ({ target }) => {
+    const button = (target as Element).closest<HTMLElement>('[data-search-button]');
+    // Not every browser does this by itself, and the focus comes back to it later.
+    button?.focus();
+    if (button) open();
+  });
   addEventListener('keydown', (event) => {
     // Some keyboards write a / with AltGr, which is Ctrl and Alt in Windows.
     const isSlash = event.key === '/' && !event.metaKey && (!event.ctrlKey || event.altKey);

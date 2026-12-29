@@ -29,6 +29,9 @@ function pageHtml(opts: {
   softNav?: boolean;
   includeMain?: boolean;
   head?: string;
+  /** The page in the other language, and the language of this one. */
+  other?: string;
+  bangla?: boolean;
 }): string {
   const canonical = opts.canonical ? `<link rel="canonical" href="${opts.canonical}">` : '';
   const nav = (href: string, label: string) =>
@@ -41,8 +44,12 @@ function pageHtml(opts: {
       : `<main id="page:text" tabindex="-1"><h1>${opts.heading}</h1>${opts.body}</main>`;
   const aside = opts.aside ? `<aside>${opts.aside}</aside>` : '';
   const softAttr = opts.softNav ? ' data-soft-nav' : '';
+  const say = (en: string, bn: string) => (opts.bangla ? bn : en);
+  const other = opts.other
+    ? `<details class="menu"><summary>${say('EN', 'BN')}</summary><a id="switch" href="${opts.other}" hreflang="${say('bn', 'en')}" data-same>${say('Bangla', 'English')}</a></details>`
+    : '';
   return `<!doctype html>
-<html lang="en"${softAttr}>
+<html lang="${say('en', 'bn')}"${opts.bangla ? ' data-spaced' : ''}${softAttr}>
 <head>
 <meta charset="utf-8">
 <title>${opts.title}</title>
@@ -54,6 +61,7 @@ ${opts.head ?? '<link rel="stylesheet" href="/plain.css">'}
 <body>
 <header>
   <nav>${nav('/a/', 'Page A')}${nav('/b/', 'Page B')}${nav('/c/', 'Page C')}</nav>
+  ${other}<button id="theme" aria-label="${say('Theme', 'রং')}">*</button>
 </header>
 <div class="layout">
   <div class="press-bar">
@@ -63,7 +71,9 @@ ${opts.head ?? '<link rel="stylesheet" href="/plain.css">'}
   ${main}
   ${aside}
 </div>
-<footer class="foot"><canvas id="rain" width="100" height="40"></canvas><span>footer</span></footer>
+<footer class="foot"><canvas id="rain" width="100" height="40"></canvas><span>${say('footer', 'শেষ')}</span></footer>
+<dialog class="press-search"><input placeholder="${say('Search', 'খুঁজুন')}"></dialog>
+<template data-copy data-copied="${say('Copied', 'কপি হয়েছে')}"><button>${say('Copy', 'কপি')}</button></template>
 <p class="sr-only" role="status" data-said></p>
 </body>
 </html>`;
@@ -150,7 +160,30 @@ beforeAll(async () => {
         softNav,
       }),
     },
-    '/plain.css': { type: 'text/css', body: 'main { color: rgb(1, 1, 1) }' },
+    ...Object.fromEntries(
+      [false, true].flatMap((bangla) =>
+        ['one', 'two', 'front'].map((name) => [
+          `${bangla ? '/bn' : ''}/${name}/`,
+          {
+            body: pageHtml({
+              title: `${bangla ? 'বাংলা' : 'English'} ${name}`,
+              description: name,
+              heading: `${bangla ? 'বাংলা' : 'English'} ${name}`,
+              body:
+                name === 'front'
+                  ? `<div data-soft-keep><p>${bangla ? 'হ্যালো' : 'Hello'}</p><i id="running"></i></div>`
+                  : `<div style="height:3000px"></div><a id="to-two" href="${bangla ? '/bn' : ''}/two/">Two</a>`,
+              head: `<link rel="stylesheet" href="/plain.css"><script type="module" src="/empty.js" data-search="/search-${bangla ? 'bn' : 'en'}.js"></script>`,
+              other: `${bangla ? '' : '/bn'}/${name}/`,
+              bangla,
+              softNav,
+            }),
+          },
+        ]),
+      ),
+    ),
+    '/empty.js': { type: 'text/javascript', body: '' },
+    '/plain.css': { type: 'text/css', body: 'main { color: rgb(1, 1, 1) } header { position: fixed; top: 0 }' },
     '/app.css': { type: 'text/css', body: 'main { background: rgb(2, 2, 2) }' },
     '/app.js': {
       type: 'text/javascript',
@@ -376,6 +409,106 @@ describe('soft navigation', () => {
     expect(new URL(page.url()).pathname).toBe('/a/');
   });
 
+  it('changes the language without a reload: the words change, and what runs in the frame of the page stays', async () => {
+    const page = await browser.newPage({ viewport: { width: 1024, height: 600 } });
+    await page.goto(`${baseUrl}/one/`);
+    await page.waitForFunction(() => Boolean((window as unknown as { __soft?: unknown }).__soft));
+    await page.evaluate(() => {
+      (window as unknown as { __soft: { startSoftNav: () => unknown } }).__soft.startSoftNav();
+      const theme = document.querySelector<HTMLElement>('#theme')!;
+      theme.addEventListener('click', () => (theme.dataset.clicked = 'yes'));
+      (window as unknown as { __canvas: Element | null }).__canvas = document.querySelector('footer canvas');
+      scrollTo(0, 900);
+    });
+    const change = async (heading: string) => {
+      await page.click('header summary');
+      await page.click('#switch');
+      await page.waitForFunction((text) => document.querySelector('main h1')?.textContent === text, heading);
+    };
+    const looks = () =>
+      page.evaluate(() => {
+        const { lang, dataset } = document.documentElement;
+        return {
+          path: location.pathname,
+          lang,
+          spaced: dataset.spaced,
+          menu: document.querySelector('header summary')!.textContent,
+          isOpen: document.querySelector<HTMLDetailsElement>('header details')!.open,
+          focus: document.activeElement!.nodeName,
+          other: document.querySelector<HTMLAnchorElement>('#switch')!.pathname,
+          theme: document.querySelector('#theme')!.ariaLabel,
+          footer: document.querySelector('footer span')!.textContent,
+          search: document.querySelector<HTMLInputElement>('.press-search input')!.placeholder,
+          file: document.querySelector<HTMLElement>('[data-search]')!.dataset.search,
+          copied: document.querySelector<HTMLElement>('template')!.dataset.copied,
+          scrolled: Math.round(scrollY),
+          sameCanvas:
+            document.querySelector('footer canvas') === (window as unknown as { __canvas: Element | null }).__canvas,
+        };
+      });
+    await change('বাংলা one');
+    const bangla = {
+      path: '/bn/one/',
+      lang: 'bn',
+      spaced: '',
+      menu: 'BN',
+      isOpen: false,
+      focus: 'SUMMARY',
+      other: '/one/',
+      theme: 'রং',
+      footer: 'শেষ',
+      search: 'খুঁজুন',
+      file: '/search-bn.js',
+      copied: 'কপি হয়েছে',
+      scrolled: 900,
+      sameCanvas: true,
+    };
+    expect(await looks()).toEqual(bangla);
+    await page.click('#theme');
+    expect(await page.locator('#theme').getAttribute('data-clicked')).toBe('yes');
+
+    await change('English one');
+    expect(await looks()).toEqual({
+      ...bangla,
+      path: '/one/',
+      lang: 'en',
+      spaced: undefined,
+      menu: 'EN',
+      other: '/bn/one/',
+      theme: 'Theme',
+      footer: 'footer',
+      search: 'Search',
+      file: '/search-en.js',
+      copied: 'Copied',
+    });
+
+    // Another page in the same language: the menu leads to that page in the other one.
+    await page.click('#to-two');
+    await page.waitForFunction(() => document.querySelector('main h1')?.textContent === 'English two');
+    expect(await page.locator('#switch').evaluate((link) => (link as HTMLAnchorElement).pathname)).toBe('/bn/two/');
+  });
+
+  it('keeps a page that runs, marked with data-soft-keep, when only the language changes', async () => {
+    const page = await browser.newPage();
+    await page.goto(`${baseUrl}/front/`);
+    await page.waitForFunction(() => Boolean((window as unknown as { __soft?: unknown }).__soft));
+    await page.evaluate(() => {
+      const w = window as unknown as {
+        __soft: { startSoftNav: () => unknown; onSoftNav: (hook: { dispose: () => void }) => void };
+        __events: string[];
+      };
+      w.__events = [];
+      w.__soft.onSoftNav({ dispose: () => w.__events.push('dispose') });
+      w.__soft.startSoftNav();
+      document.querySelector('#running')!.append('still here');
+    });
+    await page.click('header summary');
+    await page.click('#switch');
+    await page.waitForFunction(() => document.querySelector('main p')?.textContent === 'হ্যালো');
+    expect(await page.locator('#running').textContent()).toBe('still here');
+    expect(await page.evaluate(() => (window as unknown as { __events: string[] }).__events)).toEqual([]);
+  });
+
   it('scrolls to #hash target after soft navigation', async () => {
     const page = await browser.newPage({ viewport: { width: 1024, height: 600 } });
     await page.goto(`${baseUrl}/a/`);
@@ -432,7 +565,7 @@ describe('soft navigation', () => {
       middle: false,
       hash: false,
       external: false,
-      hreflang: false,
+      hreflang: true,
       download: false,
       noSoft: false,
     });
