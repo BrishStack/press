@@ -9,12 +9,15 @@ const TYPES: Record<string, string> = {
   ...{ '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.png': 'image/png' },
 };
 
+/** The browser left out the movement between two pages, as when the next one comes quickly. Nothing is lost. */
+export const isDropped = (text: string) =>
+  /Skipped ViewTransition|Transition was aborted because of invalid state/.test(text);
+
 /** What a page says that is wrong. WebKit fetches pages early over HTTPS only, and says so here each time. */
 export const isError = (message: ConsoleMessage) =>
   message.type() === 'error' &&
   !message.text().startsWith('Prefetch request denied: URL must be secure') &&
-  // Firefox says so when a page moves on in a tab that is not in front.
-  !message.text().includes('Skipped ViewTransition');
+  !isDropped(message.text());
 
 /**
  * Only for this computer, and by its number: another program may have the same port on the other address of `localhost`.

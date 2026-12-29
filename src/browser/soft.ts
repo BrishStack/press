@@ -389,12 +389,13 @@ export function startSoftNav(options: SoftNavOptions = {}) {
     router.visit(url.pathname + url.search + url.hash);
   };
 
-  document.addEventListener('click', onClick);
+  // On the window, so that the scripts of the page go first: a live example may have links of its own.
+  addEventListener('click', onClick);
 
   return {
     router,
     stop() {
-      document.removeEventListener('click', onClick);
+      removeEventListener('click', onClick);
       unsubscribe();
       router.stop();
     },

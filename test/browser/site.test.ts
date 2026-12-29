@@ -8,7 +8,7 @@ import { type Browser, type BrowserContextOptions, chromium, firefox, type Page,
 import { afterAll, afterEach, beforeAll, describe, expect, inject, it } from 'vitest';
 import { build } from '../../src/build/index.js';
 import { folder, settings } from '../folder.js';
-import { isError, serve } from '../serve.js';
+import { isDropped, isError, serve } from '../serve.js';
 
 declare module 'vitest' {
   interface ProvidedContext {
@@ -66,7 +66,7 @@ async function open(path: string, options: BrowserContextOptions = {}, prepare?:
     ...options,
   });
   const page = await context.newPage();
-  page.on('pageerror', (error) => errors.push(String(error)));
+  page.on('pageerror', (error) => isDropped(String(error)) || errors.push(String(error)));
   page.on('console', (message) => isError(message) && errors.push(message.text()));
   await prepare?.(page);
   await page.goto(new URL(path, site.url).href);

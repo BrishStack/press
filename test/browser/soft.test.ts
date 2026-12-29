@@ -362,6 +362,20 @@ describe('soft navigation', () => {
     expect(await looks()).toEqual(app);
   });
 
+  it('leaves a link to the script on the page that takes it, such as a live example', async () => {
+    const page = await browser.newPage();
+    await page.goto(`${baseUrl}/a/`);
+    await page.waitForFunction(() => Boolean((window as unknown as { __soft?: unknown }).__soft));
+    await page.evaluate(() => {
+      (window as unknown as { __soft: { startSoftNav: () => unknown } }).__soft.startSoftNav();
+      // Later than ours, and on the document: components have their listeners there.
+      document.addEventListener('click', (event) => event.preventDefault());
+    });
+    await page.click('#to-b');
+    await page.waitForTimeout(300);
+    expect(new URL(page.url()).pathname).toBe('/a/');
+  });
+
   it('scrolls to #hash target after soft navigation', async () => {
     const page = await browser.newPage({ viewport: { width: 1024, height: 600 } });
     await page.goto(`${baseUrl}/a/`);

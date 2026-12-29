@@ -210,8 +210,7 @@ defineConfig({ titel: 'Shop' });`,
 
   // Every type is checked, also those of the package: it may not need `shiki` or `vite`. The setting `markdown` has the
   // type of `markdown-it`, which comes with press.
-  for (const name of ['shiki', 'vite'])
-    rmSync(join(app, 'node_modules', name), { recursive: true, force: true });
+  for (const name of ['shiki', 'vite']) rmSync(join(app, 'node_modules', name), { recursive: true, force: true });
   const compilerOptions = {
     ...{ noEmit: true, strict: true, skipLibCheck: false, module: 'nodenext', target: 'es2022', types: [] },
   };
