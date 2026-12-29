@@ -53,6 +53,10 @@ export const english = {
   example: 'Example',
   /** Stands before what went wrong in it. */
   failed: 'This example does not work.',
+  screen: 'Device',
+  phone: 'Phone',
+  tablet: 'Tablet',
+  laptop: 'Laptop',
   /** Under an example that `bspress build --check` looked at. `:packages` is such as `ui 0.1.0`. */
   checked: 'Checked with :packages',
   note: 'Note',
@@ -110,6 +114,10 @@ const bangla: Texts = {
   tabs: 'একটি বেছে নিন',
   example: 'উদাহরণ',
   failed: 'এই উদাহরণটি কাজ করছে না।',
+  screen: 'ডিভাইস',
+  phone: 'ফোন',
+  tablet: 'ট্যাবলেট',
+  laptop: 'ল্যাপটপ',
   checked: ':packages দিয়ে যাচাই করা',
   note: 'মনে রাখুন',
   tip: 'পরামর্শ',

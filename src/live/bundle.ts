@@ -14,6 +14,8 @@ export interface Bundle {
   files: Files;
   /** The script of each example, by `idOf`: its path in the site. */
   scripts: Map<string, string>;
+  /** The script for choosing a device, when an example is in a frame. */
+  device: string;
   /** The packages that each of them imports, such as `ui 0.1.0`. */
   packages: Map<string, string[]>;
   /** The other blocks that each of them imports. */
@@ -34,6 +36,9 @@ const asWritten = (code: string) => code.replace(/&(amp|lt|gt|quot);/g, (_, name
 
 /** In the sources of press it is TypeScript, in the package JavaScript. */
 const DRAW = fileURLToPath(new URL(`../browser/example${import.meta.url.slice(-3)}`, import.meta.url));
+
+const DEVICE = DRAW.replace(/example(?=\.\w+$)/, 'device');
+const isOwn = (id: string) => [DRAW, DEVICE].some((each) => toPath(each) === toPath(id));
 
 /** The same for an example that is read again. */
 export const idOf = ({ page, line, own }: Example) => toPath(own ?? `${page.file}?example=${line}`);
@@ -60,7 +65,7 @@ export async function bundle(settings: Settings, examples: Example[], known: Set
   const byId = new Map(live.map((example) => [idOf(example), example]));
   const result: Bundle = {
     ...{ files: new Map(), scripts: new Map(), packages: new Map(), needs: new Map() },
-    ...{ classes: new Set(), css: '', used: [] },
+    ...{ classes: new Set(), device: '', css: '', used: [] },
     problems: [],
   };
   if (!live.length) return result;
@@ -118,10 +123,11 @@ export async function bundle(settings: Settings, examples: Example[], known: Set
     enforce: 'pre',
     async resolveId(source, importer) {
       if (source.startsWith(ENTRY)) return `\0${source}`;
-      if (source === DRAW || byId.has(source)) return source;
+      if (isOwn(source) || byId.has(source)) return source;
       if (!importer) return undefined;
+      if (isOwn(importer) && source.startsWith('./')) return DRAW;
       const from = sourceOf(importer);
-      if (!from && toPath(importer) !== toPath(DRAW)) {
+      if (!from && !isOwn(importer)) {
         // A linked one may use others that are linked.
         if (!isPackage(importer) && /^[\w@]/.test(source)) {
           const place = findPackage(nameOf(source), dirname(withoutQuery(importer)));
@@ -265,7 +271,10 @@ export async function bundle(settings: Settings, examples: Example[], known: Set
         assetsInlineLimit: 0,
         rolldownOptions: {
           cwd: folder,
-          input: Object.fromEntries(live.map((_, at) => [`example-${at + 1}`, ENTRY + at])),
+          input: {
+            ...Object.fromEntries(live.map((_, at) => [`example-${at + 1}`, ENTRY + at])),
+            ...(live.some(({ info }) => info.live?.frame) && { device: DEVICE }),
+          },
           preserveEntrySignatures: 'strict',
           output: {
             entryFileNames: `${FOLDER}/example-[hash].js`,
@@ -295,6 +304,7 @@ export async function bundle(settings: Settings, examples: Example[], known: Set
     result.files.set(each.fileName, { text: each.code });
     if (each.facadeModuleId?.startsWith(`\0${ENTRY}`))
       result.scripts.set(idOf(live[Number(each.facadeModuleId.slice(ENTRY.length + 1))]!), each.fileName);
+    if (each.isEntry && isOwn(each.facadeModuleId ?? '')) result.device = each.fileName;
     for (const { code } of Object.values(each.modules)) if (code) scanText(asWritten(code), result.classes);
   }
   return result;

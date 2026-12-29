@@ -8,7 +8,7 @@ import { folder } from './folder.js';
 const TAGS =
   'h1 h2 h3 h4 h5 h6 p a em strong s code pre span ul ol li label input table thead tbody tr th td blockquote div hr br img sup section figure figcaption mark ins del button';
 const ATTRIBUTES =
-  'id href class title src alt role dir type disabled checked start width height tabindex aria-label aria-controls aria-selected data-shown data-live data-failed data-frame data-height';
+  'id href class title src alt role dir type disabled checked start width height tabindex aria-label aria-controls aria-selected data-shown data-live data-failed data-frame data-device data-height';
 const TAG = new RegExp(
   `<(?:/(?:${TAGS.replaceAll(' ', '|')})|(?:${TAGS.replaceAll(' ', '|')})(?: (?:${ATTRIBUTES.replaceAll(' ', '|')})(?:="[^"<>]*")?)*)>`,
   'g',

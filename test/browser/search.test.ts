@@ -707,12 +707,12 @@ it.skipIf(!names.every((each) => existsSync(join(beside, each, 'docs'))))(
       ['date field', 'primitives/date-field/', 'ui/date-field/'],
       ['unsaved work', 'router/moving/#unsaved-work'],
       ['pointed corner', 'ui/select/#good-to-know'],
-      ['signal', 'js/'],
-      ['keyboard', 'primitives/alert-dialog/#keyboard'],
+      ['signal', 'js/signals/#a-signal-is-a-function', 'js/'],
+      ['keyboard', 'js/recipes/#a-shortcut-on-the-keyboard', 'primitives/alert-dialog/#keyboard'],
       ['theme colour', 'ui/theming/#make-a-theme'],
       ['createRouter', 'router/server/#the-data'],
       ['close on escape', 'primitives/dialog/'],
-      ['right to left', 'primitives/direction/'],
+      ['right to left', 'css/layout/#start-and-end-not-left-and-right', 'primitives/direction/'],
     ] as const) {
       await page.goto(site.url);
       await page.keyboard.press('/');

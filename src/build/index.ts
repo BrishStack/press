@@ -181,6 +181,7 @@ export async function createDrawing(
       const about = {
         src: info.live.frame ? settings.base + frame : src,
         checked: isChecked(example) ? packages.join(', ') : '',
+        ...(info.live.frame && { device: settings.base + made.device }),
       };
       shown.set(page, (shown.get(page) ?? new Map()).set(line, about));
     }

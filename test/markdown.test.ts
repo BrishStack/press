@@ -371,7 +371,7 @@ five</code></pre>
       'aria-label="Example 2" data-live="/live/5.js" data-failed="This example does not work." data-height="300"></div>\n<div class="caption"><span>src/a.js</span></div>',
     );
     expect(three).toContain(
-      'aria-label="Example 3" data-live="/live/9.js" data-failed="This example does not work." data-frame></div>\n<div class="caption"><span>c.tsx</span></div>',
+      'aria-label="Example 3" data-live="/live/9.js" data-failed="This example does not work." data-frame="Device|Phone|Tablet|Laptop" data-device=""></div>\n<div class="caption"><span>c.tsx</span></div>',
     );
   });
 

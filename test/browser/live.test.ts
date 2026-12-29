@@ -164,6 +164,25 @@ describe('a live example', () => {
     await accessible(page, 'with errors');
   });
 
+  it('has ids of its own, so that a label belongs to one field, and stops as a whole', async () => {
+    const field = (label: string) => `import { onCleanup } from '@brishstack/js';
+import { FormField } from '@brishstack/ui/form-field';
+
+export default () => {
+  onCleanup(() => document.body.append('${label} stopped. '));
+  return <FormField label="${label}" />;
+};`;
+    const page = await open({ 'docs/index.md': `# Tea\n\n${fence(field('Name'))}\n${fence(field('Street'))}` });
+    for (const name of ['Name', 'Street']) await page.getByRole('textbox', { name, exact: true }).waitFor();
+    const ids = await page.locator('[data-live] [id]').evaluateAll((all) => all.map(({ id }) => id));
+    expect(new Set(ids).size).toBe(ids.length);
+    await page.evaluate(() => {
+      for (const { dispose } of (globalThis as unknown as { __pressNav: { dispose?: () => void }[] }).__pressNav)
+        dispose?.();
+    });
+    await page.getByText('Name stopped. Street stopped.').waitFor();
+  });
+
   it('says so when its script does not come', async () => {
     const page = await open({ 'docs/index.md': `# A\n\n${fence(BUTTON)}` }, {}, (page) =>
       page.route('**/assets/live/example-*', (route) => route.abort()),
@@ -327,6 +346,39 @@ describe('an example in a frame', () => {
       await expect.poll(scheme).toBe(await outer());
     }
     await accessible(page, 'with a frame');
+  });
+
+  it('is as wide as the device that the reader chooses', async () => {
+    const WIDE =
+      'export default () => <p><span class="md:hidden">Narrow</span><span class="max-md:hidden">Wide</span></p>;';
+    const page = await open({ 'docs/index.md': `# A\n\n${fence(WIDE, 'tsx live=frame height=300')}` });
+    const inner = page.frameLocator('iframe');
+    const device = page.getByRole('combobox', { name: 'Device' });
+    const choose = async (name: string) => {
+      await device.click();
+      await page.getByRole('option', { name }).click();
+    };
+    const width = () => inner.locator('html').evaluate((el) => el.clientWidth);
+    const fits = () =>
+      page.locator('.screen').evaluate((el) => {
+        const [out, own] = [el, el.firstElementChild!].map((each) => each.getBoundingClientRect());
+        return own!.width <= out!.width + 1 && own!.left >= out!.left - 1 && Math.abs(own!.height - out!.height) < 1;
+      });
+    await choose('Phone, 390 px');
+    await inner.getByText('Narrow').waitFor();
+    expect(await width()).toBe(390);
+    await choose('Laptop, 1024 px');
+    await inner.getByText('Wide').waitFor();
+    expect(await width()).toBe(1024);
+    expect(await fits()).toBe(true);
+    // What was chosen stays when the window changes.
+    await page.setViewportSize({ width: 375, height: 700 });
+    await expect.poll(fits).toBe(true);
+    expect(await device.textContent()).toBe('Laptop, 1024 px');
+    await page.reload();
+    await expect.poll(() => device.textContent()).toBe('Phone, 390 px');
+    await expect.poll(fits).toBe(true);
+    await accessible(page, 'with the choice of a device');
   });
 
   it('follows the theme also when nothing can be saved', async () => {

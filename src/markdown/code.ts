@@ -24,6 +24,8 @@ export interface Shown {
   src: string;
   /** The packages it was checked with, such as `ui 0.1.0`. Empty when it was not checked. */
   checked: string;
+  /** For one in a frame: the address of the script to choose a device with. */
+  device?: string;
 }
 
 /** What stands after the first three signs of a code block. */
@@ -107,8 +109,8 @@ export function drawCode(
   example?: Shown & { number: number },
 ): string {
   const { escapeHtml } = md.utils;
-  const place = (name: string, { src, number }: Shown & { number: number }) =>
-    `<div class="${name}" role="group" aria-label="${escapeHtml(`${texts.example} ${number}`)}" data-live="${escapeHtml(src)}" data-failed="${escapeHtml(texts.failed)}"${info.live?.frame ? ' data-frame' : ''}${info.live?.height === undefined ? '' : ` data-height="${info.live.height}"`}></div>\n`;
+  const place = (name: string, { src, number, device = '' }: Shown & { number: number }) =>
+    `<div class="${name}" role="group" aria-label="${escapeHtml(`${texts.example} ${number}`)}" data-live="${escapeHtml(src)}" data-failed="${escapeHtml(texts.failed)}"${info.live?.frame ? ` data-frame="${escapeHtml([texts.screen, texts.phone, texts.tablet, texts.laptop].join('|'))}" data-device="${escapeHtml(device)}"` : ''}${info.live?.height === undefined ? '' : ` data-height="${info.live.height}"`}></div>\n`;
   if (info.live?.only) return example ? place('run alone', example) : '';
   const { language, from, file = from, tab, id, first, marks } = info;
   const lines = colours.lines(code.replace(/\n$/, ''), language).map((runs, at) => {

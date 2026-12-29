@@ -26,12 +26,38 @@
   .run + .caption {
     border-top: 1px solid var(--color-line);
   }
-  .run > iframe {
+  /* A page of its own: the choice of the device at the end of the line above it, then the page. */
+  .run[data-frame] {
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    overflow: clip;
+  }
+  .run > .device {
+    display: flex;
+    align-items: center;
+    justify-content: end;
+    gap: 0.625rem;
+    min-height: 3.375rem;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 1px solid var(--color-line);
+    font-size: 0.875rem;
+  }
+  .run > .screen {
+    position: relative;
+    flex: 1;
+    overflow: hidden;
+    background: var(--color-soft);
+  }
+  .run > .screen > iframe {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+    top: 0;
+    left: 50%;
+    max-width: none;
+    border: 0;
+    background: var(--color-canvas);
+    transform-origin: top;
   }
   /* One whose code is not shown has no box around it. */
   .run.alone {

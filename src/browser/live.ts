@@ -1,5 +1,6 @@
 // The script of a page with live examples, in place of the one of every page.
 import './index.js';
+import type { drawChoice } from './device.js';
 import type { draw } from './example.js';
 
 interface Script {
@@ -16,18 +17,69 @@ function failed(box: HTMLElement, error: unknown): Element {
   return line;
 }
 
+/** How wide the page in a frame is, in pixels, so that its classes for widths count as on the device. */
+const WIDTHS = [390, 768, 1024];
+
+/** A page of its own in the width of a device, made smaller when there is less room, and the choice of the device. */
+async function startFrame(box: HTMLElement, generation: number): Promise<void> {
+  const { live, frame, device } = box.dataset;
+  const [name = '', ...names] = frame!.split('|');
+  const inner = document.createElement('iframe');
+  inner.title = box.getAttribute('aria-label')!;
+  inner.src = live!;
+  const view = document.createElement('div');
+  view.className = 'screen';
+  view.append(inner);
+  const label = document.createElement('span');
+  // The button of the choice has the same name.
+  label.ariaHidden = 'true';
+  label.textContent = name;
+  const place = document.createElement('div');
+  const line = document.createElement('div');
+  line.className = 'device';
+  line.append(label, place);
+  box.append(line, view);
+
+  let chosen = 0;
+  let show = (_value: string) => {};
+  const resize = () => {
+    const { clientWidth, clientHeight } = view;
+    if (!clientWidth) return;
+    // Until the reader chooses: the widest device that is still easy to read here.
+    const width = chosen || ([...WIDTHS].reverse().find((each) => clientWidth / each > 0.85) ?? WIDTHS[0]!);
+    const scale = Math.min(1, clientWidth / width);
+    inner.style.width = `${width}px`;
+    inner.style.height = `${clientHeight / scale}px`;
+    inner.style.transform = `translateX(-50%) scale(${scale})`;
+    show(`${width}`);
+  };
+  const observer = new ResizeObserver(resize);
+  observer.observe(view);
+  disposers.add(() => observer.disconnect());
+  try {
+    const script: { drawChoice: typeof drawChoice } = await import(/* @vite-ignore */ device!);
+    if (generation !== currentGeneration || !box.isConnected) return;
+    const options = names.map((each, at) => ({ value: `${WIDTHS[at]}`, text: `${each}, ${WIDTHS[at]} px` }));
+    const choice = script.drawChoice(place, name, options, (value) => {
+      chosen = Number(value);
+      resize();
+    });
+    disposers.add(choice.stop);
+    show = choice.show;
+    resize();
+  } catch (error) {
+    // The example works without the choice.
+    console.error(error);
+    line.remove();
+  }
+}
+
 const disposers = new Set<() => void>();
 let near: IntersectionObserver | undefined;
 
 async function start(box: HTMLElement, generation: number): Promise<void> {
   const { live, frame } = box.dataset;
-  if (frame !== undefined) {
-    const inner = document.createElement('iframe');
-    inner.title = box.getAttribute('aria-label')!;
-    inner.src = live!;
-    box.append(inner);
-    return;
-  }
+  if (frame !== undefined) return startFrame(box, generation);
   try {
     const script: Script = await import(/* @vite-ignore */ live!);
     if (generation !== currentGeneration || !box.isConnected) return;

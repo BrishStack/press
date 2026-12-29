@@ -224,7 +224,9 @@ The code is then nowhere on the site: not in the search, and not in the [plain t
 
 ### In a frame
 
-`live=frame` gives an example a page of its own inside the page. Use it for one that needs the whole window, such as a page layout. It takes `height` too.
+`live=frame` gives an example a page of its own inside the page. Use it for one that needs the whole window, such as a page layout, or that looks different on a phone. It takes `height` too.
+
+Above it, the reader chooses a device: a phone (390 pixels wide), a tablet (768) or a laptop (1024). Classes such as `md:` count as they would there. Where the guide is narrower, the page is made smaller. It begins with the widest one that is still easy to read.
 
 ## Checking the examples
 
