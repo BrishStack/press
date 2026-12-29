@@ -68,15 +68,11 @@
     "shiki": "^4.8.2"
   },
   "peerDependencies": {
-    "@brishstack/primitives": ">=0.0.0 <1.0.0",
     "@brishstack/router": ">=0.0.0 <1.0.0",
     "typescript": ">=5",
     "vite": ">=8"
   },
   "peerDependenciesMeta": {
-    "@brishstack/primitives": {
-      "optional": true
-    },
     "@brishstack/router": {
       "optional": true
     },

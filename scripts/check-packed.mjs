@@ -119,6 +119,16 @@ defineConfig({ titel: 'Shop' });`,
     const css = readFileSync(join(app, 'dist/assets', files.find((name) => name.endsWith('.css')) ?? ''), 'utf8');
     report('with its own colour', css.includes('#7c2d92'), css.slice(0, 500));
   }
+  // Inside of the app, so that it finds the same packages.
+  mkdirSync(join(app, 'soft/docs'), { recursive: true });
+  writeFileSync(join(app, 'soft/docs/index.md'), '# Tea\n');
+  writeFileSync(join(app, 'soft/press.config.js'), 'export default { softNav: true };');
+  const soft = spawnSync('npx', ['bspress', 'build'], { cwd: join(app, 'soft'), encoding: 'utf8', timeout: 60_000 });
+  report(
+    'softNav says that the router is missing',
+    soft.stderr.includes('npm install @brishstack/router'),
+    soft.stderr,
+  );
   // A live example, and the check of it.
   const example = (variant) =>
     `# Tea\n\n\`\`\`tsx live\nimport { Button } from '@brishstack/ui/button';\n\nexport default () => <Button variant="${variant}">Pour</Button>;\n\`\`\`\n`;

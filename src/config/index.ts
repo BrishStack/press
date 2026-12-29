@@ -1,4 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Renderable } from '@brishstack/js';
@@ -246,6 +247,13 @@ export async function readConfig(folder: string): Promise<Settings> {
           'a JavaScript file, with a name that ends in ".js"',
         );
   if (typeof script === 'string') fail(`${file}: "script"${script}`);
+
+  if (config.softNav)
+    try {
+      createRequire(import.meta.url).resolve('@brishstack/router/package.json');
+    } catch {
+      fail(`${file}: "softNav" needs the router, which is not installed. Add it with: npm install @brishstack/router`);
+    }
 
   const own = Object.fromEntries(
     Object.entries(config.parts ?? {}).map(([name, part]) => [name, named(part, `${file}: "parts.${name}"`, folder)]),
