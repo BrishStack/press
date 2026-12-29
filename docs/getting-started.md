@@ -21,7 +21,11 @@ npm install --save-dev @brishstack/press vite
 pnpm add --save-dev @brishstack/press vite
 ```
 
-```sh tab=Bun
+```sh tab=yarn
+yarn add --dev @brishstack/press vite
+```
+
+```sh tab=bun
 bun add --dev @brishstack/press vite
 ```
 
