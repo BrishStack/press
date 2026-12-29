@@ -97,6 +97,7 @@
     "@brishstack/primitives": "file:../primitives",
     "@brishstack/router": "file:../router",
     "@brishstack/signals": "file:../js/packages/signals",
+    "@brishstack/store": "file:../js/packages/store",
     "@brishstack/tsconfig": "^0.1.1",
     "@brishstack/ui": "file:../ui",
     "@brishstack/web": "file:../js/packages/web",
