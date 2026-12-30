@@ -710,7 +710,7 @@ it.skipIf(!names.every((each) => existsSync(join(beside, each, 'docs'))))(
       ['signal', 'js/signals/#a-signal-is-a-function', 'js/'],
       ['keyboard', 'js/recipes/#a-shortcut-on-the-keyboard', 'primitives/alert-dialog/#keyboard'],
       ['theme colour', 'ui/theming/#make-a-theme'],
-      ['createRouter', 'router/server/#the-data'],
+      ['createRouter', 'router/routes/#options-of-createrouter'],
       ['close on escape', 'primitives/dialog/'],
       ['right to left', 'css/layout/#start-and-end-not-left-and-right', 'primitives/direction/'],
     ] as const) {
