@@ -25,12 +25,15 @@ npx bspress dev
 - A black and white theme, light and dark. Change its values in a CSS file, or put your own parts in place of ours.
 - Search in the browser, with `/` or the button at the top. It finds the section, in the language of the page, and Bangla in either way of typing a letter such as ড়. Nothing that is typed is sent anywhere.
 - The words of the theme in English and Bangla, and in any other language you add.
-- Pages that can be read without JavaScript. With it, about 2 kB adds copy buttons, tabs, light and dark, and the search, which loads the rest when it is first opened. A page with one live `Button` loads about 38 kB of scripts.
+- Pages that can be read without JavaScript. With it, about 3 kB adds copy buttons, tabs, light and dark, and the search, which loads the rest when it is first opened. A page with one live `Button` loads about 38 kB of scripts.
 
 ## Guides
 
 - [Getting started](docs/getting-started.md)
 - [Writing guides](docs/writing.md)
+- [Your own look](docs/look.md)
+- [Languages](docs/languages.md)
+- [Search](docs/search.md)
 - [Settings](docs/settings.md)
 
 ## Licence

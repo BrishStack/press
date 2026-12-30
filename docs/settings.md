@@ -110,39 +110,15 @@ export default defineConfig({
 });
 ```
 
-The first language is that of the guides themselves. Each other one has a folder of its own in the sources, here `bn`, with the same names in it:
+The first language is that of the guides themselves. Each other one has a folder of its own in the sources, here `bn`, with the same names in it. So `docs/bn/water.md` is the translation of `docs/water.md`, and has the address `/bn/water/`.
 
-| File | Address |
-| --- | --- |
-| `docs/forms/select.md` | `/forms/select/` |
-| `docs/bn/forms/select.md` | `/bn/forms/select/` |
+| | Is | Without it |
+| --- | --- | --- |
+| `name` | what the list of languages shows | needed |
+| `from` | the folder of the translations | only the first language has none |
+| `texts` | [the words around the guides](languages.md#the-words-around-the-guides) | English, or Bangla for `bn` |
 
-With several sources, the language still comes first: `/bn/cups/small/`. Pages in Arabic, Hebrew and the like run from right to left. With pages in more than one language, each page has a list at the top that leads to the same page in the others. When both pages have the same sections, it also keeps the `#section` of the address.
-
-### Guides that are not translated
-
-You can translate one guide after another. One that is missing in a language is there all the same: at its address in that language, in the words of the first language, with a line at the top that says so. Links, the list at the side and the search lead to it. For search engines it is only the original. Once you add the translation, it takes that place.
-
-It does not work the other way: a guide that is only in a later language is shown in that one alone. From there, the list of languages leads to the first page of the others.
-
-A translation has the name of its original, with the same capitals. `docs/Tea.md` and `docs/bn/tea.md` stop the build.
-
-A link in a translated guide can name the file next to it, such as `water.md`, also when that one is not translated yet. A link to the original itself, such as `../water.md`, leads to the original.
-
-The words around the guides, such as "Next", come in English and Bangla. Change them, or add those of another language, with `texts`. What you leave out stays English:
-
-```ts
-import { defineConfig } from '@brishstack/press';
-
-export default defineConfig({
-  languages: {
-    en: { name: 'English', texts: { onThisPage: 'In this guide' } },
-    de: { name: 'Deutsch', from: 'de', texts: { next: 'Weiter', before: 'Zurück' } },
-  },
-});
-```
-
-Your editor lists the names. `untranslated` is the line above a guide that is not translated. In `checked`, `:packages` is the place of the packages. In `results` and `bestResults`, `:count` is the number of results, and `:shown` how many of them are shown. `someResults` is the line above results that have only some of the words. The `text` of a group or a link can be given for each language too: `{ en: 'Forms', bn: 'ফর্ম' }`.
+[Languages](languages.md) shows it step by step, also what happens to guides that are not translated.
 
 ## `moved`
 
@@ -233,6 +209,8 @@ Many sites show a picture next to a link. This one stands for every page. `from`
 
 ## `theme`
 
+[Your own look](look.md) goes through this step by step.
+
 ```ts
 import { defineConfig } from '@brishstack/press';
 
@@ -313,7 +291,7 @@ The page is made of these parts:
 | --- | --- |
 | `Layout` | the whole page, with the others in it |
 | `Header` | the line at the top, with the next three in it |
-| `SearchButton` | opens the [search](writing.md#search). Its box is in `Layout` |
+| `SearchButton` | opens the [search](search.md). Its box is in `Layout` |
 | `Languages` | the list of [languages](#languages) |
 | `ThemeButton` | light, dark, or as the device |
 | `Side` | the list of guides |

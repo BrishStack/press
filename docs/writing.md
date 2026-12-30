@@ -290,15 +290,7 @@ This checks first, and builds only when nothing is wrong. Under each live exampl
 
 ## Search
 
-Every guide can be searched, with nothing to set up. Readers press `/`, `Ctrl+K` or `Cmd+K`, or the button at the top, and type. The arrow keys choose a result, `Enter` opens it, and `Ctrl+Enter` or `Cmd+Enter` opens it in a new tab.
-
-A result is a section: the text from one heading to the next. So short sections with clear headings are found best. All the words must be in the section, its heading or the title of the guide. When no section has them all, as with a whole question, the search shows those with at least half of the words, and a line above them says so. Short words such as "how" and "the" do not count then. A word in a title counts most, then one in a heading. The last word may be unfinished, and capitals and accents make no difference. In Bangla, a letter such as ড় is found in either way of typing it.
-
-Words are matched as they are written: when a guide only says "dialog", neither the plural "dialogs" nor a typo such as "dialgo" finds it. Fewer letters find more.
-
-Of code blocks, only the names in them are searched, such as `createRouter`, `aria-label` or `on:click`, and these count least.
-
-Readers search the guides in the language of the page, and those that are [not translated](settings.md#guides-that-are-not-translated) into it, in their own words. The search loads when it is first opened, runs in the browser, and sends nothing anywhere. It is made for up to 1,000 pages in each language.
+Every guide can be searched, with nothing to set up. A result is a section: the text from one heading to the next. So short sections with clear headings are found best. [How the search works](search.md)
 
 ## On other sites
 
@@ -306,7 +298,7 @@ A link to a page shows its title and description on sites and in apps that ask f
 
 ## As plain text
 
-Each guide is also there as Markdown, for people and tools that want only the text: that of `/start/water/` is `/start/water/index.md`. A guide that is [not translated](settings.md#guides-that-are-not-translated) has only the one of the original, and a first page that `press` makes has none. Its links lead to the texts of the other guides. It has only what the page shows: none of your comments, and nothing from the top of the file but the title.
+Each guide is also there as Markdown, for people and tools that want only the text: that of `/start/water/` is `/start/water/index.md`. A guide that is [not translated](languages.md#translate-one-guide-after-another) has only the one of the original, and a first page that `press` makes has none. Its links lead to the texts of the other guides. It has only what the page shows: none of your comments, and nothing from the top of the file but the title.
 
 The button "Copy page" copies this text.
 

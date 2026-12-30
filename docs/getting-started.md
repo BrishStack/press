@@ -148,7 +148,7 @@ There is no `robots.txt`, since a site without one may be read by all. Put your 
 
 ## On the server
 
-Every page can be read without JavaScript. One small script adds the button for light and dark, the copy buttons, the tabs and [the search](writing.md#search). Pages with a [live example](writing.md#live-examples) load the scripts of their examples too, from your own server.
+Every page can be read without JavaScript. One small script adds the button for light and dark, the copy buttons, the tabs and [the search](search.md). Pages with a [live example](writing.md#live-examples) load the scripts of their examples too, from your own server.
 
 When a reader points at a link to another page of the site, or presses it, browsers that know how fetch that page early, so it opens faster. Nothing in it runs before it is opened, and other sites are never asked. The browser decides when to do so: Chrome and Edge leave it out when the reader saves data, and Safari does it over HTTPS only, and says so in its console on `http:`. Other browsers load the page when it is opened.
 
