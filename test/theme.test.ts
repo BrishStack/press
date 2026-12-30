@@ -358,7 +358,7 @@ describe('languages', () => {
 
   it('have every text of the theme in Bangla', () => {
     // Not translated yet.
-    const { find: _find, findNone: _findNone, ...texts } = textsFor('bn');
+    const { find: _find, findNone: _findNone, oneKey: _oneKey, ...texts } = textsFor('bn');
     for (const [name, text] of Object.entries(texts)) expect(text, name).toMatch(/[\u0980-\u09FF]/);
   });
 });

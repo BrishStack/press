@@ -1,5 +1,6 @@
 import { say } from './say.js';
 import { TAKEN } from './search.js';
+import { hasSingle } from './single.js';
 
 const FIELD = '.side .find input';
 /** "date picker" finds DatePicker. */
@@ -43,7 +44,7 @@ export function find(): void {
         field.closest('.side')!.querySelector<HTMLElement>('li:not([hidden]) > .row')?.click();
     } else if (/^f$/i.test(key) && !event.metaKey && !event.ctrlKey && !event.altKey && !target.closest?.(TAKEN)) {
       // On a phone it is in a closed menu.
-      if (!field.offsetParent) return;
+      if (!field.offsetParent || !hasSingle()) return;
       event.preventDefault();
       field.focus();
     }

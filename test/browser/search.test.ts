@@ -114,10 +114,49 @@ it('finds a guide that is not translated, in its own language', async () => {
 });
 
 describe('the keyboard', () => {
+  it('opens it with Ctrl+K only, once / and F are turned off', async () => {
+    const files = Object.fromEntries(Array.from({ length: 50 }, (_, at) => [`docs/page${at}.md`, `# Page ${at}`]));
+    const page = await open('page1/', { files });
+    const sign = page.locator('header [data-search-button] > [aria-hidden]:last-child');
+    const find = page.locator('.side .find input');
+    const choice = page.getByRole('checkbox', { name: 'Use the keys / and F' });
+    expect(await sign.isVisible()).toBe(true);
+    await page.keyboard.press('/');
+    expect(await choice.isChecked()).toBe(true);
+    await accessible(page, 'the box');
+    // It is reached with the keyboard too.
+    await page.keyboard.press(TAB);
+    expect(await isFocused(page, '[data-one-key]')).toBe(true);
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Escape');
+    const isOff = async () => {
+      expect(await sign.isVisible()).toBe(false);
+      expect(await page.locator('.side .find > .key').isVisible()).toBe(false);
+      expect(await button(page).getAttribute('aria-keyshortcuts')).toBe('Control+K Meta+K');
+      expect(await find.getAttribute('aria-keyshortcuts')).toBeNull();
+      await page.locator('h1').click();
+      await page.keyboard.press('/');
+      await page.keyboard.press('f');
+      expect(await box(page).isVisible()).toBe(false);
+      expect(await isFocused(page, '.find input')).toBe(false);
+    };
+    await isOff();
+    await page.reload();
+    await isOff();
+    await page.keyboard.press('Control+K');
+    expect(await box(page).isVisible()).toBe(true);
+    await choice.check();
+    await page.keyboard.press('Escape');
+    expect(await sign.isVisible()).toBe(true);
+    await page.locator('h1').click();
+    await page.keyboard.press('f');
+    expect(await isFocused(page, '.find input')).toBe(true);
+  });
+
   it('opens it with /, and goes to a section of another page and back', async () => {
     const page = await open();
     await page.keyboard.press('/');
-    expect(await isFocused(page, '.press-search input')).toBe(true);
+    expect(await isFocused(page, '.press-search .field input')).toBe(true);
     await page.keyboard.type('small');
     await expect.poll(() => current(page)).toEqual(['Cups, Small cups']);
     expect(await field(page).inputValue()).toBe('small');
@@ -173,7 +212,7 @@ describe('the keyboard', () => {
       // What a screen reader reads.
       const active = await field(page).getAttribute('aria-activedescendant');
       expect(await page.locator(`[id="${active}"] b`).textContent()).toBe(names[at]);
-      expect(await isFocused(page, '.press-search input')).toBe(true);
+      expect(await isFocused(page, '.press-search .field input')).toBe(true);
     }
     // More letters begin again at the best one.
     await page.keyboard.type(' whole');
@@ -289,7 +328,7 @@ describe('the keyboard', () => {
     await expect.poll(() => hits(page).count()).toBeGreaterThan(0);
     // In the box it is the same, but a / is a sign to type.
     const selects = opens && how.key !== '/';
-    expect(await press('.press-search input')).toBe(!selects);
+    expect(await press('.press-search .field input')).toBe(!selects);
     const selected = () =>
       field(page).evaluate((el) => {
         const { selectionStart, selectionEnd } = el as HTMLInputElement;
@@ -376,7 +415,7 @@ describe('loading', () => {
     await page.keyboard.press(TAB);
     await again.press('Enter');
     await expect.poll(() => current(page)).toEqual(['Cups, Small cups']);
-    expect(await isFocused(page, '.press-search input')).toBe(true);
+    expect(await isFocused(page, '.press-search .field input')).toBe(true);
     expect(await again.isVisible()).toBe(false);
     // The browser tells of each file that did not come.
     errors = errors.filter((text) => !/failed|blocked|load/i.test(text));

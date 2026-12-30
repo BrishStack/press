@@ -40,6 +40,8 @@ export const english = {
   searchMove: '↑ ↓ to move',
   searchOpen: 'Enter to open',
   searchClose: 'Esc to close',
+  /** The choice there, for those who press single keys by accident. */
+  oneKey: 'Use the keys / and F',
   /** The button for those who have no such keys. */
   close: 'Close',
   /** Stands above a guide that is shown in the first language of the site. */

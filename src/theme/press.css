@@ -227,7 +227,7 @@
       padding-inline: 1.125rem;
       border-bottom: 1px solid var(--color-line);
     }
-    .press-search input {
+    .press-search .field input {
       flex: 1;
       min-width: 0;
       min-height: 3.375rem;
@@ -235,7 +235,7 @@
       background: none;
       outline: none;
     }
-    .press-search input::placeholder {
+    .press-search .field input::placeholder {
       color: var(--color-quiet);
       opacity: 1;
     }
@@ -288,7 +288,7 @@
     }
     /* It keeps its place while it is empty between two letters, else the box would jump. */
     .press-search .said:not(:empty),
-    .press-search[data-state="ready"]:has(input:not(:placeholder-shown)) .said {
+    .press-search[data-state="ready"]:has(.field input:not(:placeholder-shown)) .said {
       flex: none;
       min-height: calc(1lh + 1.125rem);
       padding: 0.5625rem 1.125rem;
@@ -317,6 +317,19 @@
       padding: 0.5625rem 1.125rem;
       font-size: 0.8125rem;
       color: var(--color-quiet);
+    }
+    .press-search label {
+      display: flex;
+      align-items: center;
+      gap: 0.375rem;
+      margin-inline-start: auto;
+      cursor: pointer;
+    }
+    .press-search label input {
+      accent-color: var(--color-ink);
+    }
+    :root[data-one-key-off] :is([data-search-button] > [aria-hidden], .side .find > .key) {
+      display: none !important;
     }
     /* Few keys there: a button to close it, and all of the width. */
     @media (width < 40rem), (pointer: coarse) {

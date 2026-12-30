@@ -1,6 +1,7 @@
 import type { PageData } from '../search/search.js';
 import type { start } from './box.js';
 import { isCommandK } from './keys.js';
+import { hasSingle } from './single.js';
 
 /** What the file at `data-search` has: `box.ts`, and the guides in the language of the page. */
 interface SearchFile {
@@ -56,7 +57,7 @@ export function search(): void {
   addEventListener('keydown', (event) => {
     // Some keyboards write a / with AltGr, which is Ctrl and Alt in Windows.
     const isSlash = event.key === '/' && !event.metaKey && (!event.ctrlKey || event.altKey);
-    if (!(isSlash || isCommandK(event)) || event.defaultPrevented) return;
+    if (!((isSlash && hasSingle()) || isCommandK(event)) || event.defaultPrevented) return;
     if ((event.composedPath()[0] as Element).closest(TAKEN)) return;
     event.preventDefault();
     open();

@@ -180,7 +180,8 @@ export default () => {
       for (const { dispose } of (globalThis as unknown as { __pressNav: { dispose?: () => void }[] }).__pressNav)
         dispose?.();
     });
-    await page.getByText('Name stopped. Street stopped.').waitFor();
+    // In the order in which their scripts came.
+    await page.getByText(/Name stopped\. Street stopped\. |Street stopped\. Name stopped\. /).waitFor();
   });
 
   it('says so when its script does not come', async () => {

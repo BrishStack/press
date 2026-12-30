@@ -2,6 +2,7 @@ import { browser, createRouter, type History, route } from '@brishstack/router/c
 import { code, page } from './code.js';
 import { follow, show } from './menus.js';
 import { say } from './say.js';
+import { showSingle } from './single.js';
 import { tabs } from './tabs.js';
 
 /** Lifecycle callbacks invoked around each soft-navigation DOM swap. */
@@ -339,6 +340,7 @@ export function startSoftNav(options: SoftNavOptions = {}) {
     code();
     page();
     tabs();
+    showSingle();
     if (!kept) for (const hook of hookList()) hook.mount?.();
     // A script that is new here draws its part by itself.
     for (const src of addresses(nextDoc, url, SCRIPTS, 'src'))

@@ -16,6 +16,10 @@ It runs in the browser of the reader. There is no server, no account and no key,
 
 The button at the top opens it too, also on a phone.
 
+In a long side list, `F` goes to its field.
+
+Someone who speaks to the computer can press a single key by accident. So a reader can turn `/` and `F` off, with the choice at the bottom of the search box. The browser remembers it, and `Ctrl+K` goes on working. On a phone the choice is not shown.
+
 ## Write so that people find it
 
 A result is a section: the text from one heading to the next. So the headings do most of the work.
