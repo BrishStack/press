@@ -711,7 +711,7 @@ it.skipIf(!names.every((each) => existsSync(join(beside, each, 'docs'))))(
       ['keyboard', 'js/recipes/#a-shortcut-on-the-keyboard', 'primitives/alert-dialog/#keyboard'],
       ['theme colour', 'ui/theming/#make-a-theme'],
       ['createRouter', 'router/routes/#options-of-createrouter'],
-      ['close on escape', 'primitives/dialog/'],
+      ['close on escape', 'primitives/dialog/#close-on-escape-or-ask-first'],
       ['right to left', 'css/layout/#start-and-end-not-left-and-right', 'primitives/direction/'],
     ] as const) {
       await page.goto(site.url);
