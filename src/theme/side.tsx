@@ -50,7 +50,9 @@ export const Side = (view: View): Renderable => {
             <Place {...view} />
             <Icon of={chevronDown} />
           </summary>
-          <div class={`flex flex-col gap-5.5 px-4.5 pb-6 text-[.9375rem] ${isLong ? '' : 'lg:pt-6.5'} lg:pe-2`}>
+          <div
+            class={`flex flex-col gap-5.5 px-4.5 pb-6 lg:pb-16 text-[.9375rem] ${isLong ? '' : 'lg:pt-6.5'} lg:pe-2`}
+          >
             <Show when={view.nav.length > 0}>
               <NavLinks
                 links={view.nav}

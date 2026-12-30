@@ -43,7 +43,7 @@ export function show(top = 0): void {
     if (!row || list.scrollHeight <= list.clientHeight) continue;
     list.scrollTop = top;
     const from = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
-    // The field to find a page covers the first part.
-    if (from < 70 || from > list.clientHeight - 40) list.scrollTop += from - list.clientHeight / 2;
+    // The field to find a page covers the first part. Under a notice, the last part is below the window.
+    if (from < 70 || from > list.clientHeight - 80) list.scrollTop += from - list.clientHeight / 2;
   }
 }
