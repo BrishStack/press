@@ -110,9 +110,26 @@ describe('a search', () => {
     expect(all('the button of xy')).toEqual([true, '/a/', '/b/']);
     expect(all('dialgo tabel close')).toEqual([false]);
     // But they do when there are no others.
-    expect(all('how key')).toEqual([true, '/b/#close', '/c/']);
+    expect(all('not key')).toEqual([true, '/b/#close']);
+    // Those of a question never do.
+    expect(all('how key')).toEqual([false, '/b/#close']);
     expect(all('dialgo')).toEqual([false]);
     expect(all('colour button')).toEqual([false, '/a/']);
+  });
+
+  it('looks for what a question is about, not for the words around it', () => {
+    const guides = {
+      '/dialog/': '# Dialog\n\nA window over the page.',
+      '/search/': '# Search\n\nHow do I make it? Some make a dialog.',
+      '/form/': '# Form\n\nHow you make one, and send it to us.',
+    };
+    expect(find(guides, 'how do I make a dialog')).toEqual(['/dialog/', '/search/']);
+    expect(search(open(guides), 'how do I make a dialog', 'en').some).toBe(false);
+    // Only what it is about is marked.
+    expect(text('Do make a dialog here.', 'make a dialog')).toBe('Do [make a dialog] here.');
+    expect(text('Do make a big dialog.', 'make a dialog')).toBe('Do make a big [dialog].');
+    // With no others, they are looked for.
+    expect(find(guides, 'how you')).toEqual(['/form/']);
   });
 
   it('marks the words that are there when others are not', () => {

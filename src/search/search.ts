@@ -128,8 +128,15 @@ function place(text: string, word: string): Place {
 /** Such as "to", "is" and "на". In other scripts, three letters may say as much as a long word: থিম. */
 const SMALL = /^[a-z\u00e0-\u052f]{1,3}$/;
 
+/** Words of a question that say nothing about what is looked for. They help to order what is found, no more. */
+const FILLING = new Set(
+  'a an and are be can could do does did for from get have how i in is it make me my of on or our should that the there this to use want we what when where which who why with would you your'.split(
+    ' ',
+  ),
+);
+
 /** How well a section fits, or 0 when it has fewer of the words than are needed. */
-function score({ folded, isStart }: Entry, words: string[], phrase: string, needed: number): number {
+function score({ folded, isStart }: Entry, words: string[], real: string[], phrase: string, needed: number): number {
   const { title, heading, text, names } = folded;
   let sum = 0;
   let own = false;
@@ -140,11 +147,13 @@ function score({ folded, isStart }: Entry, words: string[], phrase: string, need
     const inHeading = place(heading, word).rank;
     const inText = place(text, word).rank;
     const inNames = inTitle || inHeading || inText ? 0 : place(names, word).rank;
-    if (inTitle || inHeading || inText || inNames) has++;
-    else if (needed === words.length) return 0;
-    own ||= isStart || !!(inHeading || inText || inNames);
+    if (real.includes(word)) {
+      if (inTitle || inHeading || inText || inNames) has++;
+      else if (needed === real.length) return 0;
+      own ||= isStart || !!(inHeading || inText || inNames);
+    }
     // "right to left" is not about the Toolbar.
-    const isSmall = hasLong && SMALL.test(word);
+    const isSmall = (hasLong && SMALL.test(word)) || !real.includes(word);
     // The title is the heading of the start of the page.
     const [titleWeight, headingWeight] = isSmall ? [1, 1] : [isStart ? 7 : 3, 4];
     sum += inTitle * titleWeight + inHeading * headingWeight + inText + inNames / 2;
@@ -226,18 +235,18 @@ function shorten(text: string, folded: string, words: string[], language: string
   return parts;
 }
 
-/** The sections that have at least so many of the words, the best first. */
-function rank(index: Entry[], words: string[], needed: number) {
+/** The sections that have at least so many of the words that say something, the best first. */
+function rank(index: Entry[], words: string[], real: string[], needed: number) {
   const phrase = words.join(' ');
   return index
-    .map((entry) => ({ entry, points: score(entry, words, phrase, needed) }))
+    .map((entry) => ({ entry, points: score(entry, words, real, phrase, needed) }))
     .filter(({ points }) => points > 0)
     .sort((a, b) => b.points - a.points);
 }
 
 /**
- * Finds the sections that have all of these words, the best first. The words may be unfinished. When there is none, as
- * for a whole question, it gives those with at least half of the words that say something, and `some` is true. It reads
+ * Finds the sections that have all of these words, the best first, but for those that only fill a question, such as
+ * "how do I". The words may be unfinished. When there is none, it gives those with at least half of the words that say something, and `some` is true. It reads
  * through all the text each time, which is fast enough for a thousand pages.
  */
 export function search(
@@ -245,13 +254,15 @@ export function search(
   typed: string,
   language: string,
 ): { results: Result[]; total: number; some: boolean } {
-  let words = wordsOf(typed, language);
-  let found = words.length ? rank(index, words, words.length) : [];
+  const all = wordsOf(typed, language);
+  const saying = all.filter((word) => !FILLING.has(word));
+  let words = saying.length ? saying : all;
+  let found = words.length ? rank(index, all, words, words.length) : [];
   const some = !found.length && words.length > 1;
   if (some) {
     const long = words.filter((word) => !SMALL.test(word));
     if (long.length) words = long;
-    found = rank(index, words, words.length / 2);
+    found = rank(index, words, words, words.length / 2);
   }
   const results = found.slice(0, MOST).map(({ entry }) => {
     const { title, heading, href, text, names, folded, language: own } = entry;
@@ -260,7 +271,7 @@ export function search(
         folded.names.includes(word) &&
         ![folded.title, folded.heading, folded.text].some((there) => there.includes(word)),
     );
-    const parts = words.length > 1 ? [words.join(' '), ...words] : words;
+    const parts = all.length > 1 ? [all.join(' '), ...words] : words;
     return {
       ...{ title, heading, href, code, language: own },
       text: code ? shorten(names, folded.names, parts, language) : shorten(text, folded.text, parts, language),
