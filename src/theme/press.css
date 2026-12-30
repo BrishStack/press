@@ -325,9 +325,6 @@
       margin-inline-start: auto;
       cursor: pointer;
     }
-    .press-search label input {
-      accent-color: var(--color-ink);
-    }
     :root[data-one-key-off] :is([data-search-button] > [aria-hidden], .side .find > .key) {
       display: none !important;
     }

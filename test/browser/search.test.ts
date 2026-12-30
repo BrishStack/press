@@ -124,6 +124,7 @@ describe('the keyboard', () => {
     await page.keyboard.press('/');
     expect(await choice.isChecked()).toBe(true);
     await accessible(page, 'the box');
+    expect(await choice.evaluate((box) => getComputedStyle(box).appearance)).toBe('none');
     // It is reached with the keyboard too.
     await page.keyboard.press(TAB);
     expect(await isFocused(page, '[data-one-key]')).toBe(true);

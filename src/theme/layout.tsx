@@ -57,7 +57,7 @@ const Search = ({ texts }: View): Renderable => (
         <span>{texts.searchOpen}</span>
         <span>{texts.searchClose}</span>
         <label>
-          <input type="checkbox" data-one-key checked /> {texts.oneKey}
+          <input type="checkbox" class="checkbox" data-one-key checked /> {texts.oneKey}
         </label>
       </p>
     </div>
