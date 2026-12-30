@@ -280,6 +280,12 @@ export function startSoftNav(options: SoftNavOptions = {}) {
   const doFetch = options.fetch ?? fetch;
   const fallback = options.fallback ?? ((href: string) => location.assign(href));
 
+  /** The browser opens the page. Without an end, so that the router does not add the address to the history as well. */
+  const leave = (href: string) => {
+    fallback(href);
+    return new Promise<null>(() => {});
+  };
+
   for (const src of addresses(document, new URL(location.href), SCRIPTS, 'src')) ran.add(src);
   let initialHref = history.get();
   let skipInitial = true;
@@ -302,17 +308,14 @@ export function startSoftNav(options: SoftNavOptions = {}) {
             const html = response.ok && contentType.includes('text/html') ? await response.text() : '';
             if (signal.aborted) return null;
             const nextDoc = new DOMParser().parseFromString(html, 'text/html');
-            if (!nextDoc.querySelector('main')) {
-              fallback(url.href);
-              return null;
-            }
+            // A page that press did not make, such as an app beside the docs, has its own frame, styles and scripts.
+            if (!nextDoc.querySelector('main') || !isSoftNavEnabled(nextDoc)) return leave(url.href);
             const restyle = await loadStyles(nextDoc, url);
             if (signal.aborted) return null;
             return { nextDoc, url, restyle };
           } catch (error) {
             if (signal.aborted || (error as { name?: string })?.name === 'AbortError') return null;
-            fallback(url.href);
-            return null;
+            return leave(url.href);
           }
         },
       }),

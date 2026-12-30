@@ -119,6 +119,7 @@ beforeAll(async () => {
           '<a id="to-app" href="/app/">App</a>',
           '<a id="to-missing" href="/missing/">Missing</a>',
           '<a id="to-no-main" href="/no-main/">No main</a>',
+          '<a id="to-other" href="/other/">Not a page of these docs</a>',
           '<div id="local" style="margin-top:1200px">Local section</div>',
         ].join(''),
         activeNav: '/a/',
@@ -201,6 +202,8 @@ draw();`,
         includeMain: false,
       }),
     },
+    // Not made by press: an app beside the docs, with a <main> of its own.
+    '/other/': { body: '<!doctype html><title>Other</title><main><h1>Other</h1></main>' },
     '/missing/': { status: 404, body: '<h1>Not found</h1>' },
   });
 
@@ -524,6 +527,27 @@ describe('soft navigation', () => {
     expect(scrollY).toBeGreaterThan(200);
   });
 
+  it('opens a page that press did not make as a page of its own, and Back returns to the docs', async () => {
+    const page = await browser.newPage();
+    const start = async () => {
+      await page.waitForFunction(() => Boolean((window as unknown as { __soft?: unknown }).__soft));
+      await page.evaluate(() =>
+        (window as unknown as { __soft: { startSoftNav: () => unknown } }).__soft.startSoftNav(),
+      );
+    };
+    await page.goto(`${baseUrl}/b/`);
+    await start();
+    await page.click('#to-a');
+    await page.waitForFunction(() => document.title.startsWith('Page A'));
+    await page.click('#to-other');
+    await page.waitForFunction(() => document.title === 'Other');
+    expect(await page.locator('header').count()).toBe(0);
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector('h1')?.textContent === 'Heading A');
+    expect(new URL(page.url()).pathname).toBe('/a/');
+    expect(await page.locator('header').count()).toBe(1);
+  });
+
   it('falls back gracefully for missing target, missing main, disabled mode, and non-intercepted links', async () => {
     const page = await browser.newPage();
     await page.goto(`${baseUrl}/a/`);
@@ -585,10 +609,12 @@ describe('soft navigation', () => {
       await new Promise((r) => setTimeout(r, 100));
       document.querySelector<HTMLAnchorElement>('#to-no-main')!.click();
       await new Promise((r) => setTimeout(r, 100));
+      document.querySelector<HTMLAnchorElement>('#to-other')!.click();
+      await new Promise((r) => setTimeout(r, 100));
       handle?.stop();
       return seen;
     });
-    expect(fallbacks).toEqual([`${baseUrl}/missing/`, `${baseUrl}/no-main/`]);
+    expect(fallbacks).toEqual([`${baseUrl}/missing/`, `${baseUrl}/no-main/`, `${baseUrl}/other/`]);
 
     // Disabled by default when data-soft-nav is absent.
     await page.goto(`${baseUrl}/disabled/`);
