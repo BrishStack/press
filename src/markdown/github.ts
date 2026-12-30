@@ -35,7 +35,7 @@ function task(tokens: Token[], at: number): void {
   const mark = TASK.exec(text.content)?.[1];
   if (!mark) return;
   text.content = text.content.replace(TASK, '');
-  text.meta = { box: `<input type="checkbox" disabled${mark === ' ' ? '' : ' checked'}>` };
+  text.meta = { box: `<input type="checkbox" class="checkbox" disabled${mark === ' ' ? '' : ' checked'}>` };
 }
 
 export function github(md: MarkdownIt): void {

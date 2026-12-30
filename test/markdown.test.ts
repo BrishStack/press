@@ -149,10 +149,10 @@ describe('Markdown of GitHub', () => {
   it('draws task lists', async () => {
     expect(await html('- [ ] one\n- [x] [two](y)\n  1. [X] three\n- [x]\n- [y] no')).toBe(
       `<ul>
-<li><label><input type="checkbox" disabled> one</label></li>
-<li><label><input type="checkbox" disabled checked> <a href="y">two</a></label>
+<li><label><input type="checkbox" class="checkbox" disabled> one</label></li>
+<li><label><input type="checkbox" class="checkbox" disabled checked> <a href="y">two</a></label>
 <ol>
-<li><label><input type="checkbox" disabled checked> three</label></li>
+<li><label><input type="checkbox" class="checkbox" disabled checked> three</label></li>
 </ol>
 </li>
 <li>[x]</li>

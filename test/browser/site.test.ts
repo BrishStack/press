@@ -499,6 +499,16 @@ describe('light and dark', () => {
   });
 });
 
+it('shows the boxes of a list as our own, and not faded', async () => {
+  const boxes = (await open(GUIDE)).locator('.guide li input:disabled');
+  expect(await boxes.count()).toBe(2);
+  for (const box of await boxes.all())
+    expect(await box.evaluate((el) => [getComputedStyle(el).appearance, getComputedStyle(el).opacity])).toEqual([
+      'none',
+      '1',
+    ]);
+});
+
 describe('without a script', () => {
   it('everything can be read and reached', async () => {
     const page = await open('start/water/', { ...phone, javaScriptEnabled: false });
