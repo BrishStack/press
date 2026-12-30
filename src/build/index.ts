@@ -176,7 +176,7 @@ export async function createDrawing(
       // Two pages may show the same script, each in its language.
       let frame = script.replace(/js$/, 'html');
       for (let at = 2; files.has(frame); at++) frame = script.replace(/\.js$/, `-${at}.html`);
-      if (info.live.frame) files.set(frame, { text: drawFrame(src, page, texts, settings.base) });
+      if (info.live.frame) files.set(frame, { text: drawFrame(src, example.text, page, texts, settings.base) });
       const packages = made.packages.get(idOf(example)) ?? [`typescript ${typescript?.version}`];
       const about = {
         src: info.live.frame ? settings.base + frame : src,

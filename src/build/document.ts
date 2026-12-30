@@ -89,18 +89,21 @@ export function drawPage(
   );
 }
 
-/** The page of an example that has one of its own. `src` is the address of its script. */
+/** The page of an example that has one of its own. `src` is the address of its script, `code` what it is made of. */
 export function drawFrame(
   src: string,
+  code: string,
   { title, language }: { title: string; language: string },
   { example, failed }: Texts,
   base: string,
 ): string {
+  // A page layout brings its own `<main>`, and a page has one.
+  const tag = /<main[\s>]/.test(code) ? 'div' : 'main';
   return draw(
     language,
     `${example}: ${title}`,
     ['<meta name="robots" content="noindex">', ...loads(base, LIVE)],
-    `<main class="run" data-live="${quoted(src)}" data-failed="${quoted(failed)}"></main>`,
+    `<${tag} class="run" data-live="${quoted(src)}" data-failed="${quoted(failed)}"></${tag}>`,
   );
 }
 

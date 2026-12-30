@@ -302,6 +302,16 @@ describe('live examples', () => {
     expect(frame('bn/index.html')).toContain('<title>উদাহরণ: ক</title>');
   });
 
+  it('in a frame have one <main>: their own, or that of the frame', async () => {
+    const { read } = await make({
+      'docs/index.md': `# A\n\n${fence('export default () => <main>Tea</main>;', 'tsx live=frame')}\n\n${fence(TEA, 'tsx live=frame')}`,
+    });
+    const [own, none] = [...read('index.html').matchAll(/data-live="\/([^"]+)"/g)].map(([, path]) => read(path!));
+    expect(own).toContain('<div class="run"');
+    expect(own).not.toContain('<main');
+    expect(none).toContain('<main class="run"');
+  });
+
   it.each(['a.json', 'a.mts', 'a.css'])('cannot be a file that does not run: %s', async (name) => {
     const root = folder({ 'docs/index.md': `# A\n\n${fence('1', `ts live from=${name}`)}`, [`docs/${name}`]: '1' });
     await expect(build(root)).rejects.toThrow(
