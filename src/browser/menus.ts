@@ -20,9 +20,30 @@ export function menus(): void {
   });
   addEventListener('hashchange', follow);
   follow();
-  // The page itself in a long side list.
-  const current = document.querySelector<HTMLElement>('.side [aria-current="page"].row');
-  const side = current?.closest<HTMLElement>('.menu');
-  if (side && side.scrollHeight > side.clientHeight)
-    side.scrollTop = current!.getBoundingClientRect().top - side.getBoundingClientRect().top - side.clientHeight / 2;
+  // On a phone, the list has its size only when its menu is open. This event does not bubble.
+  document.addEventListener(
+    'toggle',
+    ({ target }) => {
+      const menu = target as HTMLDetailsElement;
+      if (!menu.open || !menu.matches('.side .menu')) return;
+      show();
+      // Below a high header, the end of the list may be under the window.
+      menu.querySelector('.row[aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+    },
+    true,
+  );
+  show();
+}
+
+/** Moves a long side list to this place, or to the page itself when that would not be in sight. */
+export function show(top = 0): void {
+  const row = document.querySelector('.side .row[aria-current="page"]');
+  // On a wide screen the menu scrolls, on a narrow one the box in it.
+  for (const list of document.querySelectorAll('.side .menu, .side .menu > div')) {
+    if (!row || list.scrollHeight <= list.clientHeight) continue;
+    list.scrollTop = top;
+    const from = row.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    // The field to find a page covers the first part.
+    if (from < 70 || from > list.clientHeight - 40) list.scrollTop += from - list.clientHeight / 2;
+  }
 }

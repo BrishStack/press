@@ -95,6 +95,8 @@ The key is an address, and `pages` are the names of guides below it, without `.m
 
 In a list of more than 40 pages the groups are folded, all but the one of the page.
 
+A list of more than 40 pages shows how many each group has, and gets a field above it to find a page by its name. The `F` key leads to it.
+
 ## `languages`
 
 ```ts

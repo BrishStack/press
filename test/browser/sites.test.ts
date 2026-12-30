@@ -201,19 +201,36 @@ it('marks the heading a link leads to, also below a high header', async () => {
 });
 
 describe('a side list with many pages', () => {
-  const group = (page: Page) => page.locator('.side .fold');
-
-  it('folds a group, and opens it by key', async () => {
+  it('finds a page by a part of its name', async () => {
     const page = await open('long/');
-    const link = group(page).getByRole('link', { name: 'Page 7', exact: true });
-    expect(await link.isVisible()).toBe(false);
-    await accessible(page);
-    await group(page).locator('summary').press('Enter');
-    await link.waitFor({ state: 'visible' });
-    // It is no menu: a press elsewhere leaves it open.
+    const field = page.getByRole('searchbox', { name: 'Find a page' });
+    const rows = () => page.locator('.side a.row:visible').allTextContents();
     await page.locator('h1').click();
-    expect(await link.isVisible()).toBe(true);
+    await page.keyboard.press('f');
+    await expect.poll(() => field.evaluate((el) => el === document.activeElement)).toBe(true);
+    expect(await field.inputValue()).toBe('');
     await accessible(page);
+    // Spaces do not matter: a reader may write "date picker" for DatePicker.
+    await field.fill('PAGE3');
+    expect(await rows()).toEqual(['Page 3', ...Array.from({ length: 10 }, (_, at) => `Page 3${at}`)]);
+    expect(await page.locator('.side .count').textContent()).toBe('11');
+    await field.fill('zz');
+    expect(await rows()).toEqual([]);
+    expect(await page.locator('.side .none').isVisible()).toBe(true);
+    await expect.poll(() => page.locator('[data-said]').textContent()).toBe('No page has this name.');
+    await accessible(page);
+    await field.press('Escape');
+    expect((await rows()).length).toBeGreaterThan(40);
+    expect(await page.locator('.side .count').textContent()).toBe('40');
+    await field.fill('page 39');
+    await field.press('Enter');
+    await page.waitForURL('**/many/39/');
+  });
+
+  it('has no field without a script', async () => {
+    const page = await open('long/', { javaScriptEnabled: false });
+    expect(await page.locator('.side input').isVisible()).toBe(false);
+    expect(await page.locator('.side a.row').last().isVisible()).toBe(true);
   });
 
   it('shows the page itself', async () => {
@@ -252,6 +269,15 @@ describe('on a phone', () => {
   it('a long menu can be read to its end', async () => {
     const page = await open('many/39/', phone);
     await page.locator('.side .menu > summary').click();
+    // It opens at the page itself.
+    await expect
+      .poll(() =>
+        page.locator('.side a.row[aria-current]').evaluate((row) => {
+          const { top, bottom } = row.getBoundingClientRect();
+          return top > 0 && bottom <= innerHeight;
+        }),
+      )
+      .toBe(true);
     const box = page.locator('.side .menu > div');
     expect((await box.boundingBox())!.height).toBeLessThan(640);
     // As the Tab key does. The page itself moves too, when the menu starts below the header.

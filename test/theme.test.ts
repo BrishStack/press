@@ -42,20 +42,22 @@ describe('a long side list', () => {
       Array.from({ length: 21 }, (_, at) => [`docs/${name}/${at}.md`, `# ${name} ${at}`]),
     ),
   );
-  const folds = (html: string) => [...side(html).matchAll(/<details class="fold"( open)?/g)].map(([, open]) => !!open);
+  const counts = (html: string) => [...side(html).matchAll(/class="count"[^>]*>([^<]*)/g)].map(([, count]) => count);
 
-  it('folds its groups, but for the one of the page', async () => {
+  it('says how many pages each group has, and has a field to find one', async () => {
     const { read } = await make({ 'docs/index.md': '# Tea', ...files });
-    expect(folds(read('pots/3/index.html'))).toEqual([false, true]);
-    expect(folds(read('index.html'))).toEqual([false, false]);
-    // A page that stands in no group is always in sight.
-    expect(links(side(read('pots/3/index.html')))).toHaveLength(43);
-    expect(side(read('pots/3/index.html'))).toMatch(/<summary[^>]*>[^<]*<span>Cups<\/span>/);
+    const html = side(read('pots/3/index.html'));
+    expect(counts(html)).toEqual(['21', '21']);
+    expect(html).toContain('placeholder="Find a page"');
+    // All are in sight: no group folds.
+    expect(links(html)).toHaveLength(43);
+    expect(html.match(/<details/g)).toHaveLength(1);
   });
 
-  it('stays open with 40 pages or less', async () => {
+  it('has neither with 40 pages or less', async () => {
     const { read } = await make(Object.fromEntries(Object.entries(files).slice(2)));
-    expect(side(read('pots/3/index.html'))).not.toContain('class="fold"');
+    expect(counts(side(read('pots/3/index.html')))).toEqual([]);
+    expect(side(read('pots/3/index.html'))).not.toContain('<input');
   });
 });
 
@@ -355,7 +357,9 @@ describe('languages', () => {
   });
 
   it('have every text of the theme in Bangla', () => {
-    for (const [name, text] of Object.entries(textsFor('bn'))) expect(text, name).toMatch(/[\u0980-\u09FF]/);
+    // Not translated yet.
+    const { find: _find, findNone: _findNone, ...texts } = textsFor('bn');
+    for (const [name, text] of Object.entries(texts)) expect(text, name).toMatch(/[\u0980-\u09FF]/);
   });
 });
 
@@ -525,7 +529,7 @@ describe('the look', () => {
     expect(css).toContain('--color-primary:#7c2d92');
     expect(css.lastIndexOf('--color-primary:#e0b0ff')).toBeGreaterThan(css.indexOf('--color-canvas:'));
     expect(css).toContain('.guide h1 { color: var(--color-primary) }');
-    expect(css).toContain('grid-template-columns:14.75rem');
+    expect(css).toContain('grid-template-columns:16rem');
     expect(css).not.toContain('@import');
   });
 

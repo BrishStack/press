@@ -12,7 +12,7 @@ interface SearchFile {
  * Where keys are for something else: fields, and examples with what these open outside of the text. The long boxes of
  * the page itself, in the text and at its side, have a role too.
  */
-const TAKEN = 'input,textarea,select,[contenteditable],[data-live],[role]:not(main *,.side *)';
+export const TAKEN = 'input,textarea,select,[contenteditable],[data-live],[role]:not(main *,.side *)';
 
 /**
  * Opens the box for searching, from its button or with a key. All that it does then is loaded on first use, and reads

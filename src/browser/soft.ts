@@ -1,6 +1,6 @@
 import { browser, createRouter, type History, route } from '@brishstack/router/core';
 import { code, page } from './code.js';
-import { follow } from './menus.js';
+import { follow, show } from './menus.js';
 import { say } from './say.js';
 import { tabs } from './tabs.js';
 
@@ -328,6 +328,7 @@ export function startSoftNav(options: SoftNavOptions = {}) {
     const { nextDoc, url } = data;
     const kept = isKept(nextDoc);
     if (!kept) for (const hook of hookList()) hook.dispose?.();
+    const place = document.querySelector('.side .menu')?.scrollTop;
     if (!swapPage(nextDoc)) {
       fallback(url.href);
       return;
@@ -346,6 +347,7 @@ export function startSoftNav(options: SoftNavOptions = {}) {
         import(/* @vite-ignore */ src).catch(() => ran.delete(src));
       }
     follow();
+    show(place);
     for (const menu of document.querySelectorAll<HTMLDetailsElement>('header details[open]')) {
       // Safari does not focus a link that is pressed.
       if (switched || menu.contains(document.activeElement))

@@ -1,5 +1,5 @@
 import { For, type Renderable, Show } from '@brishstack/js';
-import { chevronDown } from '@brishstack/icons/set';
+import { chevronDown, search } from '@brishstack/icons/set';
 import { NavLinks } from './header.js';
 import { Icon } from './icon.js';
 import { Name } from './name.js';
@@ -30,7 +30,7 @@ const Place = ({ kind, groups, texts }: View): Renderable => {
   );
 };
 
-/** With more pages than this, the groups of the list fold: it would be longer than two windows. */
+/** With more pages than this, the list is longer than two windows: it gets a field to find one, and counts. */
 const LONG = 40;
 
 /**
@@ -38,7 +38,7 @@ const LONG = 40;
  * opens without a script and also has the links of the header.
  */
 export const Side = (view: View): Renderable => {
-  const folds = view.groups.reduce((sum, { links }) => sum + links.length, 0) > LONG;
+  const isLong = view.groups.reduce((sum, { links }) => sum + links.length, 0) > LONG;
   return (
     <Show when={view.groups.length > 0 || view.nav.length > 0}>
       <nav
@@ -50,17 +50,47 @@ export const Side = (view: View): Renderable => {
             <Place {...view} />
             <Icon of={chevronDown} />
           </summary>
-          <div class={`flex flex-col ${folds ? 'gap-1' : 'gap-5.5'} px-4.5 pb-6 text-[.9375rem] lg:py-6.5 lg:ps-7`}>
+          <div class={`flex flex-col gap-5.5 px-4.5 pb-6 text-[.9375rem] ${isLong ? '' : 'lg:pt-6.5'} lg:pe-2`}>
             <Show when={view.nav.length > 0}>
               <NavLinks
                 links={view.nav}
                 class="border-b border-line pb-3 lg:hidden [&_a]:block [&_a]:px-3 [&_a]:py-1"
               />
             </Show>
+            <Show when={isLong}>
+              <div class="find needs-script">
+                <Icon of={search} />
+                <input
+                  type="search"
+                  aria-label={view.texts.find}
+                  placeholder={view.texts.find}
+                  aria-keyshortcuts="F"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  enterkeyhint="go"
+                />
+                <span class="key" aria-hidden="true">
+                  F
+                </span>
+              </div>
+              <p class="none px-3 text-quiet" hidden>
+                {view.texts.findNone}
+              </p>
+            </Show>
             <For each={view.groups}>
-              {(group) => {
-                const name = <Name text={group.text ?? ''} language={group.language} />;
-                const links = (
+              {(group) => (
+                <div class="group">
+                  <Show when={group.text}>
+                    {(text) => (
+                      <p class="mb-1.5 flex justify-between gap-3 px-3 font-semibold">
+                        <Name text={text()} language={group.language} />
+                        <Show when={isLong}>
+                          <span class="count">{group.links.length.toLocaleString(view.language)}</span>
+                        </Show>
+                      </p>
+                    )}
+                  </Show>
                   <ul>
                     <For each={group.links}>
                       {(link) => (
@@ -72,26 +102,8 @@ export const Side = (view: View): Renderable => {
                       )}
                     </For>
                   </ul>
-                );
-                if (folds && group.text)
-                  return (
-                    <details class="fold" open={group.links.some(({ current }) => current)}>
-                      <summary class="row">
-                        <span>{name}</span>
-                        <Icon of={chevronDown} />
-                      </summary>
-                      {links}
-                    </details>
-                  );
-                return (
-                  <div>
-                    <Show when={group.text}>
-                      <p class="mb-1.5 px-3 font-semibold">{name}</p>
-                    </Show>
-                    {links}
-                  </div>
-                );
-              }}
+                </div>
+              )}
             </For>
           </div>
         </details>

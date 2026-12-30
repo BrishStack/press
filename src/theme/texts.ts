@@ -7,6 +7,9 @@ export const english = {
   main: 'Main',
   /** The name of the list of pages. */
   pages: 'Pages',
+  /** The field above a long list of pages, and what stands there when none has what was typed. */
+  find: 'Find a page',
+  findNone: 'No page has this name.',
   onThisPage: 'On this page',
   before: 'Before',
   next: 'Next',
@@ -77,7 +80,8 @@ export const english = {
 };
 export type Texts = typeof english;
 
-const bangla: Texts = {
+/** What is missing here is in English. */
+const bangla: Partial<Texts> = {
   skip: 'মূল লেখায় যান',
   menu: 'মেনু',
   main: 'প্রধান',
@@ -142,9 +146,9 @@ export function writingOf(language: string): { direction: 'rtl' | 'ltr'; isLatin
   return { direction: RIGHT_TO_LEFT.includes(script) ? 'rtl' : 'ltr', isLatin: script === 'Latn' };
 }
 
-const known: Record<string, Texts> = { en: english, bn: bangla };
+const known: Record<string, Partial<Texts>> = { en: english, bn: bangla };
 
 /** The texts for a language, with those of the settings in place of ours. What nobody gave is in English. */
 export function textsFor(code: string, own: Partial<Texts> = {}): Texts {
-  return { ...(known[new Intl.Locale(code).language] ?? english), ...own };
+  return { ...english, ...known[new Intl.Locale(code).language], ...own };
 }

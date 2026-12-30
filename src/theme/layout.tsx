@@ -75,7 +75,7 @@ export const Layout = (view: View): Renderable => {
       <div
         class={
           guide
-            ? 'mx-auto max-w-352 lg:grid lg:min-h-[calc(100dvh-3.8125rem)] lg:grid-cols-[14.75rem_minmax(0,1fr)] lg:gap-x-11 lg:pe-7 xl:grid-cols-[14.75rem_minmax(0,1fr)_13rem]'
+            ? 'mx-auto max-w-352 lg:grid lg:min-h-[calc(100dvh-3.8125rem)] lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-x-11 lg:pe-7 xl:grid-cols-[16rem_minmax(0,1fr)_13rem]'
             : 'mx-auto max-w-352'
         }
       >
