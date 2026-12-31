@@ -20,6 +20,7 @@ pnpm add --save-dev @brishstack/press vite
 ```
 
 ```sh tab=yarn
+yarn config set nodeLinker node-modules
 yarn add --dev @brishstack/press vite
 ```
 
