@@ -4,7 +4,7 @@ Turns Markdown guides into a fast site of plain HTML pages.
 
 ## Status
 
-Under construction, and **not released**. Ready: reading guides from one or more folders, checking the links between them and the examples in them, examples that run on the page, `bspress dev`, which shows the site while you write, and `bspress build`, which writes every page as plain HTML, with its look, and a search.
+The first release is `0.1.0`. Until `1.0.0`, a minor release may change the API. It has reading guides from one or more folders, checking the links between them and the examples in them, examples that run on the page, `bspress dev`, which shows the site while you write, and `bspress build`, which writes every page as plain HTML, with its look, and a search.
 
 ## A first look
 
