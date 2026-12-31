@@ -20,6 +20,8 @@ async function make(files: Record<string, string | Uint8Array>, config: Config |
     assets: readdirSync(join(root, 'dist/assets')),
   };
 }
+/** On most disks of Macs and Windows `X` finds the file `x`; on those of Linux it is no file. */
+const anyCase = existsSync(fileURLToPath(import.meta.url).toUpperCase());
 const nameOf = (name: string, content: string | Uint8Array, end: string) =>
   `${name}-${createHash('sha256').update(content).digest('hex').slice(0, 10)}.${end}`;
 
@@ -78,7 +80,10 @@ describe('a theme in several files', () => {
   it.each([
     ['@import "./no.css";', 'theme.css names "./no.css", but there is no such file'],
     ['a { background: url(./no.png) }', 'theme.css names "./no.png", but there is no such file'],
-    ['a { background: url(./X.woff2) }', 'theme.css names "./X.woff2", but the file is "x.woff2"'],
+    [
+      'a { background: url(./X.woff2) }',
+      `theme.css names "./X.woff2", but ${anyCase ? 'the file is "x.woff2"' : 'there is no such file'}`,
+    ],
     ['@import "./more.css" screen;', 'theme.css cannot import "./more.css" with "screen"'],
     ['@import "./round.css";', 'theme.css imports itself by way of round.css'],
     ['@import "http://x.y/a.css";', 'theme.css cannot import "http://x.y/a.css"'],
@@ -109,7 +114,7 @@ describe('the icon of the site', () => {
   it.each([
     ['icon.jpg', '"icon" must be an SVG or PNG file'],
     ['no.svg', '"icon": there is no file "no.svg"'],
-    ['Icon.svg', '"icon": "Icon.svg" is named "icon.svg"'],
+    ['Icon.svg', anyCase ? '"icon": "Icon.svg" is named "icon.svg"' : '"icon": there is no file "Icon.svg"'],
   ])('refuses %s', async (icon, message) => {
     const files = { 'docs/index.md': '# A', 'icon.svg': '<svg/>', 'icon.jpg': '' };
     await expect(make(files, { icon })).rejects.toThrow(message);

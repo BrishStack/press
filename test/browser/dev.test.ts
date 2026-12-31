@@ -46,6 +46,8 @@ it('shows a changed guide at the same scroll place', async () => {
   // From a link to a section too, also after the reader went on from there.
   await open('');
   await open('a/#here');
+  // WebKit goes to the section only some time after the page has loaded.
+  await expect.poll(place).toBeGreaterThan(1700);
   await page.evaluate(() => scrollTo(0, 900));
   write('docs/a.md', long('Newer text.'));
   await page.getByText('Newer text.').waitFor();

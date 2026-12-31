@@ -38,7 +38,7 @@ jobs:
         run: npm install --global npm@latest
       - name: Check out and build the BrishStack packages beside this repository
         run: |
-          for repo in js css icons primitives ui; do
+          for repo in js css icons primitives router ui; do
             git clone --depth 1 --branch main "https://github.com/BrishStack/$repo.git" "../$repo"
             (cd "../$repo" && npm ci && npm run build)
           done

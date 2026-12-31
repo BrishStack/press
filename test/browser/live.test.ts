@@ -202,7 +202,8 @@ export default () => {
     await page.keyboard.press('Enter');
     const option = page.getByRole('option', { name: 'Dark' });
     await option.waitFor();
-    // Not while it fades in.
+    // Not while it fades in, which starts a frame later in a slow browser.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     await expect
       .poll(() => page.evaluate(() => document.getAnimations().filter((each) => each.playState === 'running').length))
       .toBe(0);
