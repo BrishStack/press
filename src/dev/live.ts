@@ -7,21 +7,30 @@ export const live = (version: number): string => `<script type="module">
 import { createHotContext } from '/@vite/client';
 const hot = createHotContext('/@press');
 const key = 'press-place ' + location.pathname;
-const wanted = sessionStorage.getItem(key);
+const saved = sessionStorage.getItem(key);
 sessionStorage.removeItem(key);
+let [wanted, section] = saved?.split('#') ?? [];
 let reached;
-if (wanted !== null) {
+const address = (hash) => history.replaceState(history.state, '', location.pathname + location.search + hash);
+if (saved !== null) {
   const back = () => {
     scrollTo({ top: wanted, behavior: 'instant' });
     reached = scrollY;
   };
   back();
-  // Again after the browser went to the section in the address, or to the place of a page with a problem. A slow WebKit
-  // goes there only once the page has loaded.
-  for (const each of ['DOMContentLoaded', 'load']) addEventListener(each, () => requestAnimationFrame(back));
+  // Again after the browser went to the place of a page with a problem.
+  addEventListener('DOMContentLoaded', () => requestAnimationFrame(back));
+  if (section) addEventListener('load', () => setTimeout(() => {
+    address('#' + section);
+    section = '';
+    dispatchEvent(new Event('hashchange'));
+  }));
 }
 hot.on('vite:beforeFullReload', () => {
-  sessionStorage.setItem(key, scrollY === reached ? wanted : scrollY);
+  const hash = location.hash || (section ? '#' + section : '');
+  sessionStorage.setItem(key, (scrollY === reached ? wanted : scrollY) + hash);
+  // Without the section in the address: WebKit goes there at some time after the page has loaded.
+  if (hash) address('');
 });
 hot.send('press:shown', ${version});
 </script>

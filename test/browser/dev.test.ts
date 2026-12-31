@@ -44,13 +44,16 @@ it('shows a changed guide at the same scroll place', async () => {
   await page.getByText('New text.').waitFor();
   await expect.poll(place).toBe(1700);
   // From a link to a section too, also after the reader went on from there.
+  // WebKit goes to the section in the address at some time after the page has loaded: a reload starts without it.
+  await page.addInitScript(() => Object.assign(window, { cameWith: location.hash }));
   await open('');
   await open('a/#here');
-  // WebKit goes to the section only some time after the page has loaded.
   await expect.poll(place).toBeGreaterThan(1700);
   await page.evaluate(() => scrollTo(0, 900));
   write('docs/a.md', long('Newer text.'));
   await page.getByText('Newer text.').waitFor();
+  await page.waitForURL(/#here$/);
+  expect(await page.evaluate(() => (window as unknown as { cameWith: string }).cameWith)).toBe('');
   await expect.poll(place).toBe(900);
 });
 
