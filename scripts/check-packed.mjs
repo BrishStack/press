@@ -20,18 +20,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const siblings = [
-  ...[
-    'js/packages/signals',
-    'js/packages/core',
-    'js/packages/web',
-    'js/packages/compiler',
-    'css',
-    'icons',
-    'primitives',
-    'ui',
-  ],
-].map((name) => join(root, '..', name));
+const peers = ['signals', 'js', 'web', 'compiler', 'css', 'icons', 'primitives', 'ui'].map(
+  (part) => `@brishstack/${part}@^0.1.0`,
+);
 const tsc = process.env.TSC ?? join(root, 'node_modules/.bin/tsc');
 const temp = mkdtempSync(join(tmpdir(), 'brishstack-press-packed-'));
 function report(label, passed, detail) {
@@ -77,7 +68,7 @@ try {
   mkdirSync(join(app, 'docs'), { recursive: true });
   writeFileSync(join(app, 'package.json'), JSON.stringify({ name: 'app', private: true, type: 'module' }));
   // npm brings `vite` by itself, as a peer.
-  execFileSync('npm', ['install', '--no-audit', '--no-fund', packed, ...siblings], { cwd: app, stdio: 'pipe' });
+  execFileSync('npm', ['install', '--no-audit', '--no-fund', packed, ...peers], { cwd: app, stdio: 'pipe' });
 
   const own = readdirSync(join(app, 'node_modules/@brishstack/press')).sort().join();
   report('it has only the package in it', own === 'LICENSE,README.md,dist,package.json,src', own);
@@ -197,17 +188,12 @@ defineConfig({ titel: 'Shop' });`,
   writeFileSync(join(strict, 'docs/index.md'), '# Tea\n');
   const guide = readFileSync(join(root, 'docs/settings.md'), 'utf8').split('\n## `parts`\n')[1];
   writeFileSync(join(strict, 'press.config.ts'), /```ts press\.config\.ts\n([\s\S]*?)```\n/.exec(guide)[1]);
-  const packing = ['pack', '--json', '--ignore-scripts', '--pack-destination', strict, ...siblings];
-  const packs = Object.values(JSON.parse(execFileSync('npm', packing, { encoding: 'utf8' })));
-  // They are not on npm yet, so each comes from its file.
-  const overrides = Object.fromEntries(packs.map(({ name, filename }) => [name, `file:./${filename}`]));
-  const named = { '@brishstack/press': `file:${packed}`, '@brishstack/web': overrides['@brishstack/web'] };
+  const named = { '@brishstack/press': `file:${packed}`, '@brishstack/web': '^0.1.0' };
   const about = {
     name: 'strict',
     private: true,
     type: 'module',
     devDependencies: { ...named, vite: '^8.0.0' },
-    overrides,
   };
   writeFileSync(join(strict, 'package.json'), JSON.stringify(about));
   const linked = ['install', '--install-strategy=linked', '--no-audit', '--no-fund'];

@@ -1,5 +1,11 @@
 # @brishstack/press
 
+## 0.1.1
+
+### Patch Changes
+
+- `bspress dev` keeps the scroll place of a page whose address has a section, also in Safari. Built and tested with BrishStack's packages from npm.
+
 ## 0.1.0
 
 ### Minor Changes

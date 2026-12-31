@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import brishstack from '../js/packages/compiler/src/vite.ts';
+import brishstack from '@brishstack/compiler/vite';
 
 // Two kinds of projects, both in Node:
 //   node               logic, and whole sites as files (test/*.test.ts);
@@ -11,8 +11,6 @@ export default defineConfig({
   plugins: [brishstack({ generate: 'server' })],
   test: {
     environment: 'node',
-    // A settings file is run by Node itself: its parts and the theme must share one copy of BrishStack's packages.
-    server: { deps: { external: [/\/js\/packages\/(?!compiler)/, /\/(?:icons|css)\/dist\//] } },
     coverage: {
       provider: 'v8',
       include: ['src/**'],
