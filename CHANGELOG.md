@@ -1,5 +1,11 @@
 # @brishstack/press
 
+## 0.1.2
+
+### Patch Changes
+
+- 038543f: A shorter README, with the guides at https://press.brishstack.com.
+
 ## 0.1.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@brishstack/press",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Turns Markdown guides into a fast site of plain HTML pages.",
   "keywords": [
     "brishstack",
