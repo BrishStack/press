@@ -16,8 +16,9 @@ if (wanted !== null) {
     reached = scrollY;
   };
   back();
-  // Once more after the browser went to the section in the address, or to the place of a page with a problem.
-  addEventListener('DOMContentLoaded', () => requestAnimationFrame(back));
+  // Again after the browser went to the section in the address, or to the place of a page with a problem. A slow WebKit
+  // goes there only once the page has loaded.
+  for (const each of ['DOMContentLoaded', 'load']) addEventListener(each, () => requestAnimationFrame(back));
 }
 hot.on('vite:beforeFullReload', () => {
   sessionStorage.setItem(key, scrollY === reached ? wanted : scrollY);

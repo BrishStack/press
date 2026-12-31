@@ -24,7 +24,7 @@
     "node": ">=22.12"
   },
   "bin": {
-    "bspress": "./dist/cli.js"
+    "bspress": "dist/cli.js"
   },
   "exports": {
     ".": {
