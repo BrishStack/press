@@ -1,48 +1,56 @@
+<img src="https://raw.githubusercontent.com/BrishStack/press/main/logo/press.svg" alt="" width="72" height="72">
+
 # @brishstack/press
 
-Turns Markdown guides into a fast site of plain HTML pages.
+Turns a folder of Markdown into a fast documentation site of plain HTML pages.
 
-## Status
+[![npm version](https://img.shields.io/npm/v/@brishstack/press)](https://www.npmjs.com/package/@brishstack/press)
+[![Checks](https://github.com/BrishStack/press/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/BrishStack/press/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/npm/l/@brishstack/press)](https://github.com/BrishStack/press/blob/main/LICENSE)
 
-The first release is `0.1.0`. Until `1.0.0`, a minor release may change the API. It has reading guides from one or more folders, checking the links between them and the examples in them, examples that run on the page, `bspress dev`, which shows the site while you write, and `bspress build`, which writes every page as plain HTML, with its look, and a search.
+[Documentation](https://press.brishstack.com) · [Get started](https://press.brishstack.com/docs/getting-started) · [A sample site](https://press.brishstack.com/sample/)
 
-## A first look
+- **Your guides stay as they are.** They read the same on GitHub.
+- **Mistakes are found for you.** Broken links stop the build, and TypeScript checks the examples, each with its file and line.
+- **Examples that run**, above their code. Nothing loads before the reader comes near.
+- **Search in the browser.** Nothing that is typed is sent anywhere.
+- **Several languages**, right-to-left too.
+- **Light.** Pages can be read without JavaScript. With it, about 3 kB adds search, tabs, copy buttons and dark mode.
+- **Easy to find and share:** a sitemap, pictures for links, and every page as Markdown, with an `llms.txt`.
+
+## Install
 
 ```sh
 npm install --save-dev @brishstack/press vite
-npx bspress init
-npx bspress dev
 ```
 
-`init` writes a small site to start from. With guides in `docs` you do not need it. `dev` shows each guide as soon as you save it, and `npx bspress build` puts the site in `dist`. The guides need no change: they read the same on GitHub.
+## Use
 
-- Notes, tables, task lists, footnotes, and code with colours for light and dark, file names, marked lines and tabs.
-- Links between guides are checked, with their `#sections`, also between folders of several repositories. A broken one stops the build, with its file and line. Guides that are not for readers can be left out.
-- Live examples: write `live` after the language of a code block, and it runs above its code. Nothing is loaded before the reader comes near it.
-- `bspress check` looks at every example with TypeScript, and at links, pictures and headings, and tells each mistake with its line.
-- Several languages, right to left too. A guide that is not translated yet shows the original, and says so.
-- Made to be found and shared: a sitemap, the same page in other languages for search engines, titles and a picture for other sites, and each page as plain Markdown, with an `llms.txt`.
-- A black and white theme, light and dark. Change its values in a CSS file, or put your own parts in place of ours.
-- Search in the browser, with `/` or the button at the top. It finds the section, in the language of the page, and Bangla in either way of typing a letter such as ড়. Nothing that is typed is sent anywhere.
-- The words of the theme in English and Bangla, and in any other language you add.
-- Pages that can be read without JavaScript. With it, about 3 kB adds copy buttons, tabs, light and dark, and the search, which loads the rest when it is first opened. A page with one live `Button` loads about 38 kB of scripts.
+```sh
+npx bspress init    # a small site to start from; not needed when you have guides in docs/
+npx bspress dev     # shows the site while you write
+npx bspress build   # writes it to dist/
+```
+
+`npx bspress check` looks at links, headings, pictures and examples without building.
 
 ## Guides
 
-- [Getting started](docs/getting-started.md)
-- [Writing guides](docs/writing.md)
-- [Your own look](docs/look.md)
-- [Languages](docs/languages.md)
-- [Search](docs/search.md)
-- [Settings](docs/settings.md)
+- [Writing guides](https://press.brishstack.com/docs/writing), [your own look](https://press.brishstack.com/docs/look) and [settings](https://press.brishstack.com/docs/settings)
+- [Languages](https://press.brishstack.com/docs/languages), [search](https://press.brishstack.com/docs/search) and [extensions](https://press.brishstack.com/docs/extensions)
+- [Putting it online](https://press.brishstack.com/docs/online)
+- [How it compares](https://press.brishstack.com/docs/compare) with VitePress and Docusaurus, and [what it does not do](https://press.brishstack.com/docs/limits)
 
-## Help and versions
+## Status
 
-- [Help and feedback](https://github.com/BrishStack/.github/blob/main/SUPPORT.md): tell us how it went, also when nothing broke
-- [Versions](https://github.com/BrishStack/.github/blob/main/VERSIONING.md), [compatibility](https://github.com/BrishStack/.github/blob/main/COMPATIBILITY.md) and the [roadmap](https://github.com/BrishStack/.github/blob/main/ROADMAP.md)
-- [Security](https://github.com/BrishStack/.github/blob/main/SECURITY.md): report a problem in private
-- [Contributing](https://github.com/BrishStack/.github/blob/main/CONTRIBUTING.md) and [who decides](https://github.com/BrishStack/.github/blob/main/GOVERNANCE.md)
+Version `0.x`: the API can still change in a minor release, and the [changelog](https://github.com/BrishStack/press/blob/main/CHANGELOG.md) says how. Every change is tested in Chromium, Firefox and WebKit. See [versions](https://github.com/BrishStack/.github/blob/main/VERSIONING.md) and [compatibility](https://github.com/BrishStack/.github/blob/main/COMPATIBILITY.md).
 
-## Licence
+## Help and contributing
 
-[MIT](LICENSE)
+- Questions, problems and ideas: [how to get help](https://github.com/BrishStack/.github/blob/main/SUPPORT.md)
+- Security problems: [report them in private](https://github.com/BrishStack/.github/blob/main/SECURITY.md)
+- Changes: [how to contribute](https://github.com/BrishStack/.github/blob/main/CONTRIBUTING.md)
+
+## License
+
+[MIT](https://github.com/BrishStack/press/blob/main/LICENSE)
