@@ -57,6 +57,15 @@ it('shows a changed guide at the same scroll place', async () => {
   await expect.poll(place).toBe(900);
 });
 
+it('goes to the section of a link, also after a reload that never came', async () => {
+  await open('a/');
+  // The reader left the page between the message of a change and the reload.
+  await page.evaluate(() => sessionStorage.setItem(`press-place ${location.pathname}`, '300'));
+  await open('');
+  await open('a/#here');
+  await expect.poll(place).toBeGreaterThan(1700);
+});
+
 it('finds what was just saved', async () => {
   await open('');
   const search = async (words: string) => {

@@ -7,7 +7,8 @@ export const live = (version: number): string => `<script type="module">
 import { createHotContext } from '/@vite/client';
 const hot = createHotContext('/@press');
 const key = 'press-place ' + location.pathname;
-const saved = sessionStorage.getItem(key);
+// Only for a reload: a reader who left before it came may be back through a link to a section.
+const saved = performance.getEntriesByType('navigation')[0]?.type === 'reload' ? sessionStorage.getItem(key) : null;
 sessionStorage.removeItem(key);
 let [wanted, section] = saved?.split('#') ?? [];
 let reached;
