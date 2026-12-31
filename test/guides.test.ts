@@ -15,7 +15,7 @@ describe('real guides', () => {
   it('of press itself build', async () => {
     const root = fileURLToPath(new URL('..', import.meta.url));
     const { pages } = await build(root, join(folder(), 'out'));
-    expect(pages).toBe(6);
+    expect(pages).toBe(7);
   });
 
   // Only where the other repositories are checked out beside this one.
