@@ -1,5 +1,11 @@
 # @brishstack/press
 
+## 0.1.3
+
+### Patch Changes
+
+- b3f6dbc: After an update of a site, browsers load its new style and scripts at once. Before, one could show a new page with the style it had kept from the old one.
+
 ## 0.1.2
 
 ### Patch Changes
