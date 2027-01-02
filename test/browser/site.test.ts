@@ -537,7 +537,7 @@ describe('without a script', () => {
   });
 
   it('nothing stays hidden when only the script did not arrive', async () => {
-    const page = await open('start/water/', {}, (it) => it.route('**/live.js', (route) => route.abort()));
+    const page = await open('start/water/', {}, (it) => it.route('**/live.js*', (route) => route.abort()));
     await expect.poll(() => page.locator('.code-tabs pre:visible').count()).toBe(2);
     expect(await page.locator('button:visible').count()).toBe(0);
     errors = [];

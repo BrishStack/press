@@ -315,7 +315,7 @@ describe('an example that does not run', () => {
 
   it('shows only its code when the script of the page does not come', async () => {
     const page = await open({ 'docs/index.md': `# A\n\n${fence(BUTTON)}` }, {}, (page) =>
-      page.route('**/assets/live.js', (route) => route.abort()),
+      page.route('**/assets/live.js*', (route) => route.abort()),
     );
     await expect.poll(() => page.locator('.run').isVisible()).toBe(false);
     errors = [];

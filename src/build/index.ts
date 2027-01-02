@@ -355,6 +355,22 @@ export async function createDrawing(
       files.set(LIVE.style, { text: drawStyle(all, colours.css(), theme, live.style).css });
       files.set(LIVE.script, { text: await drawScript('live') });
     }
+    // Their names stay. What is in them is in the address, or a browser would show a new page with the style of the old.
+    const shared = [PLAIN.style, PLAIN.script, LIVE.style, LIVE.script, 'assets/soft.js'].flatMap((path) => {
+      const file = files.get(path);
+      if (!file || !('text' in file)) return [];
+      const address = escapeHtml(settings.base + path, true);
+      return [
+        [`"${address}"`, `"${address}?v=${createHash('sha256').update(file.text).digest('hex').slice(0, 10)}"`],
+      ] as const;
+    });
+    for (const [path, file] of files) {
+      if (!path.endsWith('.html') || !('text' in file)) continue;
+      const [head, ...rest] = String(file.text).split('</head>');
+      files.set(path, {
+        text: [shared.reduce((text, [from, to]) => text.replace(from, to), head!), ...rest].join('</head>'),
+      });
+    }
     for (const [path, file] of pictures) files.set(decode(path.slice(1)), { copy: file });
     checkPaths(files);
     return { pages: guides.length, examples: live.checked.length, files };

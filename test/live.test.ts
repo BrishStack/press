@@ -174,8 +174,26 @@ describe('live examples', () => {
     for (const file of ['assets/press.css', 'assets/press.js'])
       expect(both.read(file) === without.read(file)).toBe(true);
     expect(both.read('b/index.html')).not.toContain('live');
-    expect(both.read('c/index.html')).toContain('<script type="module" src="/assets/live.js" ');
+    expect(both.read('c/index.html')).toMatch(/<script type="module" src="\/assets\/live\.js\?v=\w{10}" /);
     expect(both.read('c/index.html')).not.toContain('press.js');
+  });
+
+  it('bring a new style and script with a new address, so that no browser uses the old ones', async () => {
+    const quoted = '\n\n```html\n<link href="/assets/live.css">\n```\n';
+    const styled = (colour: string) =>
+      make({
+        'docs/index.md': `# A\n\n${fence('import \'./cup.css\';\nexport default () => <b class="cup">Tea</b>;')}${quoted}`,
+        'docs/cup.css': `.cup { color: ${colour} }`,
+      });
+    const [red, same, blue] = [await styled('red'), await styled('red'), await styled('blue')];
+    const address = ({ read }: typeof red, file: string) =>
+      read('index.html').match(new RegExp(`"(/assets/${file}[^"]*)"`))![1];
+    expect(address(red, 'live.css')).toMatch(/^\/assets\/live\.css\?v=\w{10}$/);
+    expect(address(same, 'live.css')).toBe(address(red, 'live.css'));
+    expect(address(blue, 'live.css')).not.toBe(address(red, 'live.css'));
+    expect(address(blue, 'live.js')).toBe(address(red, 'live.js'));
+    // What a guide says stays as it is.
+    expect(red.read('index.html').split('</head>')[1]).not.toContain('?v=');
   });
 
   it('have a small script each, also when they are the same, and share the rest', async () => {

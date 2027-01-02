@@ -55,7 +55,8 @@ describe('the sample site', () => {
           // These change with the packages that the examples use.
           .replace(/ {2}"assets\/(?:live\/|search-).*\n/g, '')
           .replace(/^( {2}".*": )"[\da-f]{40}"/gm, '$1"…"')
-          .replace(/(assets\/(?:live\/example|search-\w+)-)[\w-]+/g, '$1…'),
+          .replace(/(assets\/(?:live\/example|search-\w+)-)[\w-]+/g, '$1…')
+          .replace(/(\?v=)\w+/g, '$1…'),
       ).toMatchFileSnapshot(`site/expected/${file}`);
     expect(made.filter(isRead)).toEqual(files(join(site, 'expected')));
     expect(made.filter((file) => !isPage(file) && !isLive(file))).toEqual([
